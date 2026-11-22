@@ -3260,6 +3260,7 @@ impl Editor {
                 rank: crate::layout::kind_rank(&d.kind),
                 kind: d.kind.clone(),
                 layer: self.doc.layer_tree().iter().position(|(l, _)| l.id == self.doc.layer_group(d.layer)).unwrap_or(0),
+                cluster: self.doc.layer(self.doc.layer_group(d.layer)).is_some_and(|l| l.background.is_some()),
             })
             .collect();
         let index = |id: Id| ids.iter().position(|x| *x == id);

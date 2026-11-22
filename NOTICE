@@ -4,3 +4,9 @@ Copyright 2026 Shin Sterneck
 This product includes Stratagram, a network diagram editor with a NetBox
 plugin, developed by Shin Sterneck and licensed under the Apache License,
 Version 2.0 (see LICENSE).
+
+The hierarchy layout's horizontal placement (core/src/layout.rs) uses the
+algorithm of Brandes and Köpf, "Fast and Simple Horizontal Coordinate
+Assignment" (2001), in the step structure also used by dagre
+(https://github.com/dagrejs/dagre), Copyright (c) 2012-2014 Chris Pettitt,
+licensed under the MIT License.

@@ -68,6 +68,7 @@ pub struct Node {
     /// Position of the device's layer in the layer list. In hierarchies,
     /// later layers go below earlier ones, never on the same row.
     pub layer: usize,
+    pub cluster: bool,
 }
 
 /// How far upstream a device type sits in a typical network.
@@ -116,7 +117,14 @@ impl LabelRoom {
 /// [`arrange`] with the label of each edge (`rooms[i]` for `edges[i]`):
 /// linked devices are kept far enough apart for it and its margin.
 pub fn arrange_with_labels(kind: Layout, nodes: &[Node], edges: &[(usize, usize)], rooms: &[LabelRoom], gap: f64) -> Vec<Pt> {
-    let g = Graph::new(nodes, edges, rooms);
+    if matches!(kind, Layout::Hierarchy | Layout::HierarchyLr) && nodes.iter().any(|n| n.cluster) {
+        return clustered(kind, nodes, edges, rooms, gap);
+    }
+    arrange_anchored(kind, nodes, edges, rooms, &[], gap)
+}
+
+fn arrange_anchored(kind: Layout, nodes: &[Node], edges: &[(usize, usize)], rooms: &[LabelRoom], anchors: &[(f64, f64)], gap: f64) -> Vec<Pt> {
+    let g = Graph::new(nodes, edges, rooms, anchors);
     // Layouts that do not look at single links keep at least that much
     // room everywhere.
     let roomy = g.rooms.values().map(|r| r.total()).fold(gap, |m, r| m.max(r.x).max(r.y));
@@ -133,6 +141,148 @@ pub fn arrange_with_labels(kind: Layout, nodes: &[Node], edges: &[(usize, usize)
     centers.iter().zip(nodes).map(|(c, n)| Pt::new(c.x - n.w / 2.0, c.y - n.h / 2.0)).collect()
 }
 
+const CLUSTER_PAD: f64 = 40.0;
+
+fn clustered(kind: Layout, nodes: &[Node], edges: &[(usize, usize)], rooms: &[LabelRoom], gap: f64) -> Vec<Pt> {
+    let room = |e: usize| rooms.get(e).copied().unwrap_or_default();
+    let mut clusters: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
+    for (i, n) in nodes.iter().enumerate().filter(|(_, n)| n.cluster) {
+        clusters.entry(n.layer).or_default().push(i);
+    }
+    let band = clusters.keys().next().copied().unwrap_or(0);
+    let mut outer: Vec<Node> = vec![];
+    let mut outer_of = vec![usize::MAX; nodes.len()];
+    for (i, n) in nodes.iter().enumerate().filter(|(_, n)| !n.cluster) {
+        outer_of[i] = outer.len();
+        outer.push(n.clone());
+    }
+    let mut inner: Vec<(usize, Vec<usize>, Vec<Pt>, Pt)> = vec![];
+    for (layer, members) in &clusters {
+        let local = |i: usize| members.iter().position(|&m| m == i);
+        let entry = |i: usize| {
+            edges.iter().any(|&(a, b)| {
+                let other = if a == i { b } else if b == i { a } else { return false };
+                local(other).is_none() && nodes[other].rank < nodes[i].rank
+            })
+        };
+        let entries: Vec<bool> = members.iter().map(|&i| entry(i)).collect();
+        let any_entry = entries.contains(&true);
+        let sub: Vec<Node> = members
+            .iter()
+            .zip(&entries)
+            .map(|(&i, &e)| {
+                let rank = if !any_entry { nodes[i].rank } else if e { 0 } else { nodes[i].rank.max(1) };
+                Node { cluster: false, rank, ..nodes[i].clone() }
+            })
+            .collect();
+        let (mut sub_edges, mut sub_rooms) = (vec![], vec![]);
+        for (e, &(a, b)) in edges.iter().enumerate() {
+            if let (Some(a), Some(b)) = (local(a), local(b)) {
+                sub_edges.push((a, b));
+                sub_rooms.push(room(e));
+            }
+        }
+        let placed = arrange_with_labels(kind, &sub, &sub_edges, &sub_rooms, gap);
+        let (mut lo, mut hi) = (Pt::new(f64::MAX, f64::MAX), Pt::new(f64::MIN, f64::MIN));
+        for (p, n) in placed.iter().zip(&sub) {
+            lo = Pt::new(lo.x.min(p.x), lo.y.min(p.y));
+            hi = Pt::new(hi.x.max(p.x + n.w), hi.y.max(p.y + n.h));
+        }
+        let size = Pt::new(hi.x - lo.x + 2.0 * CLUSTER_PAD, hi.y - lo.y + 2.0 * CLUSTER_PAD);
+        let rank = members.iter().map(|&i| nodes[i].rank).min().unwrap_or(0);
+        for &i in members {
+            outer_of[i] = outer.len();
+        }
+        outer.push(Node { w: size.x, h: size.y, pos: Pt::default(), rank, kind: format!("location {layer}"), layer: band, cluster: false });
+        let offsets = placed.iter().map(|p| p.sub(lo).add(Pt::new(CLUSTER_PAD, CLUSTER_PAD))).collect();
+        inner.push((outer.len() - 1, members.clone(), offsets, size));
+    }
+    let horizontal = kind == Layout::HierarchyLr;
+    let mut anchor = vec![0.0; nodes.len()];
+    for (_, members, offsets, size) in &inner {
+        for (&i, off) in members.iter().zip(offsets) {
+            anchor[i] = if horizontal { off.y + nodes[i].h / 2.0 - size.y / 2.0 } else { off.x + nodes[i].w / 2.0 - size.x / 2.0 };
+        }
+    }
+    let (mut outer_edges, mut outer_rooms, mut outer_anchors) = (vec![], vec![], vec![]);
+    for (e, &(a0, b0)) in edges.iter().enumerate() {
+        let (a, b) = (outer_of[a0], outer_of[b0]);
+        if a != b && a != usize::MAX && b != usize::MAX {
+            outer_edges.push((a, b));
+            outer_rooms.push(room(e));
+            outer_anchors.push((anchor[a0], anchor[b0]));
+        }
+    }
+    let mut placed = arrange_anchored(kind, &outer, &outer_edges, &outer_rooms, &outer_anchors, gap);
+    let across = |p: Pt, n: &Node| if horizontal { (p.x, p.x + n.w) } else { (p.y, p.y + n.h) };
+    let spans: Vec<(usize, (f64, f64))> = inner.iter().map(|b| (b.0, across(placed[b.0], &outer[b.0]))).collect();
+    for &(a, (a0, a1)) in &spans {
+        let top = spans
+            .iter()
+            .filter(|(_, (b0, b1))| ((b0 + b1) - (a0 + a1)).abs() < 1.0)
+            .map(|(_, (b0, _))| *b0)
+            .fold(a0, f64::min);
+        if horizontal {
+            placed[a].x = top;
+        } else {
+            placed[a].y = top;
+        }
+    }
+    let along = |p: Pt, n: &Node| if horizontal { (p.y, p.y + n.h) } else { (p.x, p.x + n.w) };
+    let mid = |(a, b): (f64, f64)| (a + b) / 2.0;
+    for (o, members, offsets, _) in &inner {
+        let o = *o;
+        let pulls: Vec<f64> = members
+            .iter()
+            .zip(offsets)
+            .flat_map(|(&i, off)| {
+                let at = mid(along(placed[o].add(*off), &nodes[i]));
+                edges
+                    .iter()
+                    .filter_map(move |&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None })
+                    .filter(|&j| !members.contains(&j) && !nodes[j].cluster)
+                    .map(move |j| (j, at))
+            })
+            .filter(|&(j, _)| {
+                let (b0, b1) = across(placed[outer_of[j]], &outer[outer_of[j]]);
+                let (c0, c1) = across(placed[o], &outer[o]);
+                b1 <= c0 || c1 <= b0
+            })
+            .map(|(j, at)| mid(along(placed[outer_of[j]], &outer[outer_of[j]])) - at)
+            .collect();
+        if pulls.is_empty() {
+            continue;
+        }
+        let mut shift = pulls.iter().sum::<f64>() / pulls.len() as f64;
+        let (a0, a1) = along(placed[o], &outer[o]);
+        let (c0, c1) = across(placed[o], &outer[o]);
+        for (k, n) in outer.iter().enumerate() {
+            let (b0, b1) = across(placed[k], n);
+            if k == o || b1 <= c0 || c1 <= b0 {
+                continue;
+            }
+            let (n0, n1) = along(placed[k], n);
+            if n0 >= a1 {
+                shift = shift.min(n0 - gap - a1);
+            } else if n1 <= a0 {
+                shift = shift.max(n1 + gap - a0);
+            }
+        }
+        if horizontal {
+            placed[o].y += shift;
+        } else {
+            placed[o].x += shift;
+        }
+    }
+    let mut out: Vec<Pt> = (0..nodes.len()).map(|i| placed.get(outer_of[i]).copied().unwrap_or_default()).collect();
+    for (o, members, offsets, _) in inner {
+        for (&i, off) in members.iter().zip(offsets) {
+            out[i] = placed[o].add(off);
+        }
+    }
+    out
+}
+
 /// Depth below the BFS root, and the node it was reached from.
 type Reached = (usize, Option<usize>);
 
@@ -142,10 +292,12 @@ struct Graph<'a> {
     /// The labels on the links between two nodes (the largest of them),
     /// keyed by (smaller, larger) node index.
     rooms: std::collections::HashMap<(usize, usize), LabelRoom>,
+    anchors: std::collections::HashMap<(usize, usize), (f64, f64)>,
 }
 
 impl<'a> Graph<'a> {
-    fn new(nodes: &'a [Node], edges: &[(usize, usize)], rooms: &[LabelRoom]) -> Self {
+    fn new(nodes: &'a [Node], edges: &[(usize, usize)], rooms: &[LabelRoom], anchors: &[(f64, f64)]) -> Self {
+        let mut anchor_of: std::collections::HashMap<(usize, usize), (f64, f64)> = std::collections::HashMap::new();
         let mut adj = vec![vec![]; nodes.len()];
         let mut room_of: std::collections::HashMap<(usize, usize), LabelRoom> = std::collections::HashMap::new();
         for (e, &(a, b)) in edges.iter().enumerate() {
@@ -156,12 +308,22 @@ impl<'a> Graph<'a> {
                 adj[a].push(b);
                 adj[b].push(a);
             }
+            if let Some(&(at_a, at_b)) = anchors.get(e) {
+                for (at, from, to) in [(at_a, a, b), (at_b, b, a)] {
+                    let slot = anchor_of.entry((from, to)).or_default();
+                    *slot = (slot.0 + at, slot.1 + 1.0);
+                }
+            }
             if let Some(r) = rooms.get(e).filter(|r| r.w > 0.0 || r.h > 0.0) {
                 let slot = room_of.entry((a.min(b), a.max(b))).or_default();
                 *slot = LabelRoom { w: slot.w.max(r.w), h: slot.h.max(r.h), margin: slot.margin.max(r.margin) };
             }
         }
-        Graph { nodes, adj, rooms: room_of }
+        Graph { nodes, adj, rooms: room_of, anchors: anchor_of }
+    }
+
+    fn anchor(&self, at: usize, to: usize) -> f64 {
+        self.anchors.get(&(at, to)).map_or(0.0, |(sum, n)| sum / n)
     }
 
     /// Room for the labels on the links between `a` and `b` (zero if none),
@@ -262,8 +424,8 @@ impl<'a> Graph<'a> {
     }
 
     /// Layered layout of one component: BFS depth from its root gives the
-    /// layer, barycenter sweeps reduce crossings, then nodes slide toward
-    /// their neighbors without overlapping.
+    /// layer, median sweeps reduce crossings, then Brandes–Köpf places the
+    /// nodes and each row moves toward its neighbors without overlapping.
     /// Peer groups: devices of the same type with a neighbor in common, like
     /// two firewalls of an HA pair on one switch. Returns a group id per node.
     fn peer_groups(&self, comp: &[usize]) -> Vec<usize> {
@@ -365,98 +527,180 @@ impl<'a> Graph<'a> {
         let along = |i: usize| if horizontal { self.nodes[i].h } else { self.nodes[i].w };
         let across = |i: usize| if horizontal { self.nodes[i].w } else { self.nodes[i].h };
 
-        // Crossing reduction: order each layer by the mean index of its
-        // neighbors in the layer before (down sweep) or after (up sweep).
-        let mut index = vec![0.0; self.nodes.len()];
-        let reindex = |layers: &Vec<Vec<usize>>, index: &mut Vec<f64>| {
-            for layer in layers {
-                for (k, &i) in layer.iter().enumerate() {
-                    index[i] = k as f64;
-                }
-            }
-        };
-        reindex(&layers, &mut index);
-        for sweep in 0..8 {
-            let down = sweep % 2 == 0;
-            let range: Vec<usize> = if down { (1..layers_n).collect() } else { (0..layers_n.saturating_sub(1)).rev().collect() };
-            for l in range {
-                let other = if down { l - 1 } else { l + 1 };
-                let keyed: Vec<(f64, usize)> = layers[l]
-                    .iter()
-                    .map(|&i| {
-                        let ns: Vec<f64> = self.adj[i].iter().filter(|&&j| depth(j) == other).map(|&j| index[j]).collect();
-                        let key = if ns.is_empty() { index[i] } else { ns.iter().sum::<f64>() / ns.len() as f64 };
-                        (key, i)
-                    })
-                    .collect();
-                // Peers move as a block, at their mean position, so a
-                // redundant pair stays side by side.
-                let group_key = |g: usize| {
-                    let ks: Vec<f64> = keyed.iter().filter(|(_, j)| group[*j] == g).map(|(k, _)| *k).collect();
-                    ks.iter().sum::<f64>() / ks.len() as f64
-                };
-                let gk: Vec<f64> = keyed.iter().map(|(_, i)| group_key(group[*i])).collect();
-                let mut order: Vec<usize> = (0..keyed.len()).collect();
-                order.sort_by(|&a, &b| {
-                    gk[a]
-                        .total_cmp(&gk[b])
-                        .then(group[keyed[a].1].cmp(&group[keyed[b].1]))
-                        .then(keyed[a].0.total_cmp(&keyed[b].0))
-                        .then(index[keyed[a].1].total_cmp(&index[keyed[b].1]))
-                });
-                layers[l] = order.into_iter().map(|k| keyed[k].1).collect();
-                reindex(&layers, &mut index);
-            }
-        }
-
-        // Positions along each layer: packed first, then pulled toward the
-        // mean of linked nodes in neighboring layers, keeping order and gaps.
-        // Space between neighbors in a layer: the gap, or more when a
-        // labeled link runs between them.
         let space = |a: usize, b: usize| {
             let r = self.room(a, b);
             gap.max(if horizontal { r.y } else { r.x })
         };
-        let mut pos = vec![0.0; self.nodes.len()];
-        for layer in &layers {
-            let mut c = 0.0;
-            for (k, &i) in layer.iter().enumerate() {
-                if k > 0 {
-                    c += (along(layer[k - 1]) + along(i)) / 2.0 + space(layer[k - 1], i);
-                }
-                pos[i] = c;
-            }
-            let mid = c / 2.0;
+
+        let mut vnode: Vec<Option<usize>> = vec![];
+        let mut vert = vec![usize::MAX; self.nodes.len()];
+        let mut rows: Vec<Vec<usize>> = vec![vec![]; layers_n];
+        for (l, layer) in layers.iter().enumerate() {
             for &i in layer {
-                pos[i] -= mid;
+                vert[i] = vnode.len();
+                rows[l].push(vnode.len());
+                vnode.push(Some(i));
             }
         }
-        for sweep in 0..12 {
-            let down = sweep % 2 == 0;
-            let order: Vec<usize> = if down { (0..layers_n).collect() } else { (0..layers_n).rev().collect() };
+        let mut up: Vec<Vec<usize>> = vec![vec![]; vnode.len()];
+        let mut down: Vec<Vec<usize>> = vec![vec![]; vnode.len()];
+        let mut aoff: std::collections::HashMap<(usize, usize), f64> = std::collections::HashMap::new();
+        for &i in comp {
+            for &j in &self.adj[i] {
+                let (a, b) = if depth(i) < depth(j) { (i, j) } else { (j, i) };
+                if i > j || depth(a) == depth(b) {
+                    continue;
+                }
+                let mut prev = vert[a];
+                for row in rows.iter_mut().take(depth(b)).skip(depth(a) + 1) {
+                    let d = vnode.len();
+                    if prev == vert[a] {
+                        aoff.insert((vert[a], d), self.anchor(a, b));
+                    }
+                    vnode.push(None);
+                    row.push(d);
+                    up.push(vec![prev]);
+                    down.push(vec![]);
+                    down[prev].push(d);
+                    prev = d;
+                }
+                if prev == vert[a] {
+                    aoff.insert((vert[a], vert[b]), self.anchor(a, b));
+                }
+                aoff.insert((vert[b], prev), self.anchor(b, a));
+                down[prev].push(vert[b]);
+                up[vert[b]].push(prev);
+            }
+        }
+        let nv = vnode.len();
+        let dummy: Vec<bool> = vnode.iter().map(|v| v.is_none()).collect();
+        let vgroup: Vec<usize> = (0..nv).map(|v| vnode[v].map_or(usize::MAX - v, |i| group[i])).collect();
+        let vsize: Vec<f64> = (0..nv).map(|v| vnode[v].map_or(0.0, along)).collect();
+
+        let mut idx = vec![0usize; nv];
+        let reindex = |rows: &Vec<Vec<usize>>, idx: &mut Vec<usize>| {
+            for row in rows {
+                for (k, &v) in row.iter().enumerate() {
+                    idx[v] = k;
+                }
+            }
+        };
+        reindex(&rows, &mut idx);
+        let off = |w: usize, v: usize| aoff.get(&(w, v)).copied().unwrap_or(0.0);
+        let pos = |idx: &Vec<usize>, w: usize, v: usize| idx[w] as f64 + (off(w, v) / vsize[w].max(1.0)).clamp(-0.45, 0.45);
+        let crossings = |rows: &Vec<Vec<usize>>, idx: &Vec<usize>| {
+            let mut c = 0;
+            for row in rows {
+                let es: Vec<(usize, usize)> = row.iter().flat_map(|&u| down[u].iter().map(move |&w| (u, w))).collect();
+                for (k, &(a1, b1)) in es.iter().enumerate() {
+                    for &(a2, b2) in &es[k + 1..] {
+                        let ta = pos(idx, a1, b1) - pos(idx, a2, b2);
+                        let tb = pos(idx, b1, a1) - pos(idx, b2, a2);
+                        if ta * tb < -1e-12 {
+                            c += 1;
+                        }
+                    }
+                }
+            }
+            c
+        };
+        let pair_crossings = |u: usize, v: usize, idx: &Vec<usize>| {
+            let mut c = 0;
+            for nb in [&up, &down] {
+                for &a in &nb[u] {
+                    for &b in &nb[v] {
+                        if pos(idx, a, u) > pos(idx, b, v) {
+                            c += 1;
+                        }
+                    }
+                }
+            }
+            c
+        };
+
+        let mut in_row = vec![1usize; nv];
+        let mut best = rows.clone();
+        let mut best_c = crossings(&rows, &idx);
+        for sweep in 0..24 {
+            if best_c == 0 {
+                break;
+            }
+            let downward = sweep % 2 == 0;
+            let order: Vec<usize> = if downward { (1..layers_n).collect() } else { (0..layers_n.saturating_sub(1)).rev().collect() };
             for l in order {
-                let layer = &layers[l];
-                let want: Vec<f64> = layer
+                let nb = if downward { &up } else { &down };
+                let keys: Vec<f64> = rows[l]
                     .iter()
-                    .map(|&i| {
-                        let ns: Vec<f64> =
-                            self.adj[i].iter().filter(|&&j| depth(j) != l).map(|&j| pos[j]).collect();
-                        if ns.is_empty() { pos[i] } else { ns.iter().sum::<f64>() / ns.len() as f64 }
+                    .map(|&v| {
+                        let mut ps: Vec<f64> = nb[v].iter().map(|&w| pos(&idx, w, v)).collect();
+                        ps.sort_by(f64::total_cmp);
+                        match ps.len() {
+                            0 => idx[v] as f64,
+                            n if n % 2 == 1 => ps[n / 2],
+                            n => (ps[n / 2 - 1] + ps[n / 2]) / 2.0,
+                        }
                     })
                     .collect();
-                // Keep the gaps, then shift the layer back so on average
-                // every node is where it wanted to be.
-                let mut placed = want.clone();
-                for k in 1..layer.len() {
-                    let min = placed[k - 1] + (along(layer[k - 1]) + along(layer[k])) / 2.0 + space(layer[k - 1], layer[k]);
-                    placed[k] = placed[k].max(min);
+                let row = rows[l].clone();
+                let group_key = |g: usize| {
+                    let ks: Vec<f64> = row.iter().zip(&keys).filter(|(v, _)| vgroup[**v] == g).map(|(_, k)| *k).collect();
+                    ks.iter().sum::<f64>() / ks.len() as f64
+                };
+                let gk: Vec<f64> = row.iter().map(|&v| group_key(vgroup[v])).collect();
+                let mut order: Vec<usize> = (0..row.len()).collect();
+                order.sort_by(|&a, &b| {
+                    gk[a]
+                        .total_cmp(&gk[b])
+                        .then(vgroup[row[a]].cmp(&vgroup[row[b]]))
+                        .then(keys[a].total_cmp(&keys[b]))
+                        .then(idx[row[a]].cmp(&idx[row[b]]))
+                });
+                rows[l] = order.into_iter().map(|k| row[k]).collect();
+                reindex(&rows, &mut idx);
+            }
+            for _ in 0..4 {
+                let mut swapped = false;
+                for row in rows.iter_mut() {
+                    for &v in row.iter() {
+                        in_row[v] = row.iter().filter(|&&w| vgroup[w] == vgroup[v]).count();
+                    }
+                    for k in 0..row.len().saturating_sub(1) {
+                        let (u, v) = (row[k], row[k + 1]);
+                        if vgroup[u] != vgroup[v] && (in_row[u] > 1 || in_row[v] > 1) {
+                            continue;
+                        }
+                        if pair_crossings(v, u, &idx) < pair_crossings(u, v, &idx) {
+                            row.swap(k, k + 1);
+                            idx[u] = k + 1;
+                            idx[v] = k;
+                            swapped = true;
+                        }
+                    }
                 }
-                let drift = want.iter().zip(&placed).map(|(w, p)| w - p).sum::<f64>() / layer.len() as f64;
-                for (k, &i) in layer.iter().enumerate() {
-                    pos[i] = placed[k] + drift;
+                if !swapped {
+                    break;
                 }
             }
+            let c = crossings(&rows, &idx);
+            if c < best_c {
+                best_c = c;
+                best = rows.clone();
+            }
         }
+        let rows = best;
+        reindex(&rows, &mut idx);
+
+        let sep = |u: usize, v: usize| {
+            (vsize[u] + vsize[v]) / 2.0
+                + match (vnode[u], vnode[v]) {
+                    (Some(a), Some(b)) => space(a, b),
+                    _ => gap / 2.0,
+                }
+        };
+        let mut x = brandes_koepf(&rows, &up, &down, &dummy, &vsize, &sep);
+        refine(&rows, &up, &down, &dummy, &mut x, &sep, &off);
+        let pos: Vec<f64> = (0..self.nodes.len()).map(|i| if vert[i] == usize::MAX { 0.0 } else { x[vert[i]] }).collect();
+        let layers: Vec<Vec<usize>> = rows.iter().map(|r| r.iter().filter_map(|&v| vnode[v]).collect()).collect();
 
         // Layers one after another, with room between them for the links
         // (and for the labels on the links to the next layer).
@@ -863,12 +1107,228 @@ impl<'a> Graph<'a> {
     }
 }
 
+fn brandes_koepf(
+    rows: &[Vec<usize>],
+    up: &[Vec<usize>],
+    down: &[Vec<usize>],
+    dummy: &[bool],
+    size: &[f64],
+    sep: &impl Fn(usize, usize) -> f64,
+) -> Vec<f64> {
+    let n = up.len();
+    let mut idx = vec![0usize; n];
+    for row in rows {
+        for (k, &v) in row.iter().enumerate() {
+            idx[v] = k;
+        }
+    }
+    let mut conflicts = std::collections::HashSet::new();
+    for l in 1..rows.len() {
+        let (prev, layer) = (&rows[l - 1], &rows[l]);
+        let (mut k0, mut scan) = (0usize, 0usize);
+        for (i, &v) in layer.iter().enumerate() {
+            let w = if dummy[v] { up[v].iter().copied().find(|&u| dummy[u]) } else { None };
+            let k1 = w.map_or(prev.len(), |w| idx[w]);
+            if w.is_some() || i + 1 == layer.len() {
+                for &s in &layer[scan..=i] {
+                    for &u in &up[s] {
+                        let p = idx[u];
+                        if (p < k0 || k1 < p) && !(dummy[u] && dummy[s]) {
+                            conflicts.insert((u.min(s), u.max(s)));
+                        }
+                    }
+                }
+                scan = i + 1;
+                k0 = k1;
+            }
+        }
+    }
+
+    let mut all: Vec<Vec<f64>> = vec![];
+    for from_top in [true, false] {
+        for from_left in [true, false] {
+            let mut layering: Vec<Vec<usize>> = if from_top { rows.to_vec() } else { rows.iter().rev().cloned().collect() };
+            if !from_left {
+                for r in &mut layering {
+                    r.reverse();
+                }
+            }
+            let nb = if from_top { up } else { down };
+            let mut pos = vec![0usize; n];
+            for r in &layering {
+                for (k, &v) in r.iter().enumerate() {
+                    pos[v] = k;
+                }
+            }
+            let mut root: Vec<usize> = (0..n).collect();
+            let mut align: Vec<usize> = (0..n).collect();
+            for r in &layering {
+                let mut prev: isize = -1;
+                for &v in r {
+                    let mut ws = nb[v].clone();
+                    if ws.is_empty() {
+                        continue;
+                    }
+                    ws.sort_by_key(|&w| pos[w]);
+                    let m = (ws.len() - 1) as f64 / 2.0;
+                    for &w in &ws[m.floor() as usize..=m.ceil() as usize] {
+                        if align[v] == v && prev < pos[w] as isize && !conflicts.contains(&(v.min(w), v.max(w))) {
+                            align[w] = v;
+                            root[v] = root[w];
+                            align[v] = root[v];
+                            prev = pos[w] as isize;
+                        }
+                    }
+                }
+            }
+
+            let mut preds: Vec<Vec<(usize, f64)>> = vec![vec![]; n];
+            let mut succs: Vec<Vec<(usize, f64)>> = vec![vec![]; n];
+            for r in &layering {
+                for k in 1..r.len() {
+                    let (u, v) = (r[k - 1], r[k]);
+                    let (a, b, w) = (root[u], root[v], sep(u, v));
+                    preds[b].push((a, w));
+                    succs[a].push((b, w));
+                }
+            }
+            let blocks: Vec<usize> = (0..n).filter(|&v| root[v] == v).collect();
+            let mut indeg = vec![0usize; n];
+            for &b in &blocks {
+                indeg[b] = preds[b].len();
+            }
+            let mut queue: VecDeque<usize> = blocks.iter().copied().filter(|&b| indeg[b] == 0).collect();
+            let mut topo = vec![];
+            while let Some(b) = queue.pop_front() {
+                topo.push(b);
+                for &(s, _) in &succs[b] {
+                    indeg[s] -= 1;
+                    if indeg[s] == 0 {
+                        queue.push_back(s);
+                    }
+                }
+            }
+            let mut xs = vec![0.0; n];
+            for &b in &topo {
+                xs[b] = preds[b].iter().map(|&(p, w)| xs[p] + w).fold(0.0, f64::max);
+            }
+            for &b in topo.iter().rev() {
+                let min = succs[b].iter().map(|&(s, w)| xs[s] - w).fold(f64::INFINITY, f64::min);
+                if min.is_finite() {
+                    xs[b] = f64::max(xs[b], min);
+                }
+            }
+            let sign = if from_left { 1.0 } else { -1.0 };
+            all.push((0..n).map(|v| sign * xs[root[v]]).collect());
+        }
+    }
+
+    let extent = |x: &Vec<f64>| {
+        let lo = (0..n).map(|v| x[v] - size[v] / 2.0).fold(f64::INFINITY, f64::min);
+        let hi = (0..n).map(|v| x[v] + size[v] / 2.0).fold(f64::NEG_INFINITY, f64::max);
+        (lo, hi)
+    };
+    let narrowest = (0..all.len()).min_by(|&a, &b| {
+        let (ea, eb) = (extent(&all[a]), extent(&all[b]));
+        (ea.1 - ea.0).total_cmp(&(eb.1 - eb.0))
+    });
+    let Some(narrowest) = narrowest else { return vec![0.0; n] };
+    let (lo, hi) = extent(&all[narrowest]);
+    for (k, x) in all.iter_mut().enumerate() {
+        let (l, h) = extent(x);
+        let shift = if k % 2 == 0 { lo - l } else { hi - h };
+        for v in x.iter_mut() {
+            *v += shift;
+        }
+    }
+    (0..n)
+        .map(|v| {
+            let mut c: Vec<f64> = all.iter().map(|x| x[v]).collect();
+            c.sort_by(f64::total_cmp);
+            (c[1] + c[2]) / 2.0
+        })
+        .collect()
+}
+
+type Block = (Vec<(f64, f64)>, f64, usize);
+
+fn refine(
+    rows: &[Vec<usize>],
+    up: &[Vec<usize>],
+    down: &[Vec<usize>],
+    dummy: &[bool],
+    x: &mut [f64],
+    sep: &impl Fn(usize, usize) -> f64,
+    off: &impl Fn(usize, usize) -> f64,
+) {
+    let weight = |u: usize, v: usize| match (dummy[u], dummy[v]) {
+        (true, true) => 8.0,
+        (false, false) => 1.0,
+        _ => 2.0,
+    };
+    for sweep in 0..16 {
+        let order: Vec<usize> = if sweep % 2 == 0 { (0..rows.len()).collect() } else { (0..rows.len()).rev().collect() };
+        for l in order {
+            let row = &rows[l];
+            let mut blocks: Vec<Block> = vec![];
+            let mut offset = 0.0;
+            let mut offsets = vec![];
+            for (k, &v) in row.iter().enumerate() {
+                if k > 0 {
+                    offset += sep(row[k - 1], v);
+                }
+                offsets.push(offset);
+                let mut targets: Vec<(f64, f64)> =
+                    up[v].iter().chain(&down[v]).map(|&w| (x[w] + off(w, v) - off(v, w) - offset, weight(v, w))).collect();
+                if targets.is_empty() {
+                    targets.push((x[v] - offset, 0.01));
+                }
+                let mut block = (targets, 0.0, 1);
+                block.1 = weighted_median(&mut block.0);
+                while let Some(prev) = blocks.last()
+                    && prev.1 > block.1
+                {
+                    let mut prev = blocks.pop().unwrap();
+                    prev.0.append(&mut block.0);
+                    prev.2 += block.2;
+                    prev.1 = weighted_median(&mut prev.0);
+                    block = prev;
+                }
+                blocks.push(block);
+            }
+            let mut k = 0;
+            for (_, y, len) in blocks {
+                for _ in 0..len {
+                    x[row[k]] = y + offsets[k];
+                    k += 1;
+                }
+            }
+        }
+    }
+}
+
+fn weighted_median(pts: &mut [(f64, f64)]) -> f64 {
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let total: f64 = pts.iter().map(|p| p.1).sum();
+    let mut acc = 0.0;
+    for (k, p) in pts.iter().enumerate() {
+        acc += p.1;
+        if (acc - total / 2.0).abs() < 1e-9 && k + 1 < pts.len() {
+            return (p.0 + pts[k + 1].0) / 2.0;
+        }
+        if acc > total / 2.0 {
+            return p.0;
+        }
+    }
+    pts.last().map_or(0.0, |p| p.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn boxes(ranks: &[u8]) -> Vec<Node> {
-        ranks.iter().map(|&rank| Node { w: 120.0, h: 60.0, pos: Pt::default(), rank, kind: format!("kind{rank}"), layer: 0 }).collect()
+        ranks.iter().map(|&rank| Node { w: 120.0, h: 60.0, pos: Pt::default(), rank, kind: format!("kind{rank}"), layer: 0, cluster: false }).collect()
     }
 
     fn overlap(a: Pt, b: Pt) -> bool {
@@ -978,6 +1438,83 @@ mod tests {
         nodes[1].layer = 1;
         let p = arrange(Layout::Hierarchy, &nodes, &[(0, 1)], 60.0);
         assert!(p[0].y < p[1].y, "{p:?}");
+    }
+
+    #[test]
+    fn a_link_past_other_rows_runs_straight() {
+        let mut nodes = boxes(&[1, 4, 4, 6, 6, 6]);
+        nodes[1].kind = "a".into();
+        nodes[2].kind = "b".into();
+        nodes[5].layer = 1;
+        let edges = vec![(0, 1), (0, 2), (1, 3), (1, 4), (2, 5)];
+        let p = arrange(Layout::Hierarchy, &nodes, &edges, 60.0);
+        no_overlaps(&p);
+        assert!(p[5].y > p[3].y, "{p:?}");
+        assert!((p[5].x - p[2].x).abs() < 1.0, "straight down: {p:?}");
+        assert!((p[0].x - (p[1].x + p[2].x) / 2.0).abs() < 1.0, "centered over its two: {p:?}");
+    }
+
+    #[test]
+    fn devices_on_a_redundant_pair_sit_centered_under_it() {
+        let mut nodes = boxes(&[4, 4, 6, 6, 6]);
+        nodes[0].w = 480.0;
+        nodes[1].w = 480.0;
+        nodes[2].w = 60.0;
+        nodes[3].w = 60.0;
+        nodes[4].w = 60.0;
+        let edges = vec![(0, 1), (0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4)];
+        let label = LabelRoom { w: 70.0, h: 16.0, margin: 6.0 };
+        let rooms = vec![LabelRoom::default(), label, label, label, label, label, label];
+        let p = arrange_with_labels(Layout::Hierarchy, &nodes, &edges, &rooms, 60.0);
+        let center = |i: usize| p[i].x + nodes[i].w / 2.0;
+        let pair = (center(0) + center(1)) / 2.0;
+        assert!((center(3) - pair).abs() < 1.0, "{p:?}");
+        assert!((center(2) + center(4) - 2.0 * pair).abs() < 1.0, "symmetric: {p:?}");
+    }
+
+    #[test]
+    fn locations_sit_side_by_side_headed_by_their_entry() {
+        let mut nodes = boxes(&[1, 4, 3, 4, 6]);
+        nodes[2].kind = "lb".into();
+        for (i, layer) in [(1, 1), (2, 1), (3, 2), (4, 2)] {
+            nodes[i].layer = layer;
+            nodes[i].cluster = true;
+        }
+        let edges = vec![(0, 1), (0, 3), (1, 2), (3, 4), (1, 3)];
+        for kind in [Layout::Hierarchy, Layout::HierarchyLr] {
+            let p = arrange(kind, &nodes, &edges, 60.0);
+            no_overlaps(&p);
+            let lr = kind == Layout::HierarchyLr;
+            let down = |q: Pt| if lr { q.x } else { q.y };
+            let side = |q: Pt| if lr { q.y } else { q.x };
+            assert_eq!(down(p[1]), down(p[3]), "both entries on one row: {p:?}");
+            assert!(down(p[0]) < down(p[1]) && down(p[1]) < down(p[2]), "the entry heads its location: {p:?}");
+            let size = if lr { 60.0 } else { 120.0 };
+            let span = |a: usize, b: usize| (side(p[a]).min(side(p[b])), side(p[a]).max(side(p[b])) + size);
+            let (l1, l2) = (span(1, 2), span(3, 4));
+            assert!(l1.1 + 60.0 <= l2.0 || l2.1 + 60.0 <= l1.0, "locations apart: {l1:?} {l2:?}");
+        }
+    }
+
+    #[test]
+    fn lines_into_locations_do_not_cross() {
+        let ranks = [0, 0, 2, 2, 4, 4, 2, 4, 4, 6, 6, 4, 6, 6];
+        let mut nodes = boxes(&ranks);
+        let kinds = ["internet", "internet", "router", "router", "switch", "switch", "router", "switch", "switch", "client", "server", "switch", "client", "server"];
+        let layers = [1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4];
+        for i in 0..nodes.len() {
+            nodes[i].kind = kinds[i].into();
+            nodes[i].layer = layers[i];
+            nodes[i].cluster = true;
+        }
+        let (sw, sw2, switch, sw3) = (4, 5, 7, 11);
+        let edges = vec![
+            (0, 2), (1, 3), (2, 3), (2, sw), (2, sw2), (3, sw), (3, sw2),
+            (sw, sw3), (sw2, switch), (6, switch), (switch, 8), (8, 9), (8, 10), (sw3, 12), (sw3, 13),
+        ];
+        let p = arrange(Layout::Hierarchy, &nodes, &edges, 60.0);
+        no_overlaps(&p);
+        assert_eq!(p[sw].x < p[sw2].x, p[sw3].x < p[switch].x, "{p:?}");
     }
 
     #[test]
