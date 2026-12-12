@@ -150,7 +150,7 @@ fn run_layout(args: &[String], lang: Language, content: Language) -> i32 {
     };
     let result = load_cli(input, lang, content)
         .and_then(|mut ed| {
-            let n = ed.layout_document(kind, gap)?;
+            let n = ed.layout_document_in(kind, gap, lang)?;
             std::fs::write(output, ed.document_json())
                 .map_err(|e| lang.format("cli.write", &[("path", output), ("error", &e.to_string())]))?;
             Ok(n)

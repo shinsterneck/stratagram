@@ -137,6 +137,8 @@ fn parse_cells(xml: &str) -> Result<Vec<Cell>, Diagnostic> {
             Event::Empty(e) => (e, true),
             Event::End(e) => {
                 match e.local_name().as_ref() {
+                    // Paste one page, as for compressed files. Cell IDs start over on each page.
+                    b"mxGraphModel" => break,
                     b"mxCell" => in_cell = false,
                     b"object" | b"UserObject" => object = None,
                     _ => {}
@@ -308,7 +310,6 @@ pub fn import_in(text: &str, lang: crate::i18n::Language) -> Result<Diagram, Str
 
 pub(crate) fn parse_import(text: &str) -> Result<Diagram, Diagnostic> {
     let xml = model_xml(text)?;
-    // Our export's frame is drawn from the diagram, not part of it.
     // Our export's frame and layer backgrounds are drawn from the diagram,
     // not part of it.
     let cells: Vec<Cell> = parse_cells(&xml)?
@@ -490,6 +491,8 @@ mod tests {
     fn reads_our_own_export_back() {
         let json = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/demo.stratagram")).unwrap();
         let demo = Diagram::from_json(&json).unwrap();
+        let pages = crate::drawio::export_pages(&[("First", &demo), ("Second", &demo)], "demo");
+        assert_eq!(import(&pages).unwrap(), import(&crate::drawio::export(&demo, "First", "demo")).unwrap());
         let d = import(&crate::drawio::clipboard(&demo)).unwrap();
         assert_eq!(d.devices.len(), demo.devices.len());
         assert_eq!(d.links.len(), demo.links.len());

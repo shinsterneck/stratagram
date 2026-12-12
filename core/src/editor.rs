@@ -3293,6 +3293,10 @@ impl Editor {
     /// routing that does not (see [`Editor::route_clear`]). One undo step.
     pub fn auto_layout(&mut self, kind: &str, gap: f64, tidy_ports: bool, avoid: bool) -> bool {
         let Some(kind) = crate::layout::Layout::parse(kind) else { return false };
+        self.apply_layout(kind, gap, tidy_ports, avoid, true)
+    }
+
+    fn apply_layout(&mut self, kind: crate::layout::Layout, gap: f64, tidy_ports: bool, avoid: bool, undo: bool) -> bool {
         let selected: Vec<Id> = self.selected_ids().into_iter().filter(|id| self.doc.device(*id).is_some()).collect();
         // Only the outermost devices are arranged; whatever is inside a
         // device moves along with it.
@@ -3363,7 +3367,9 @@ impl Editor {
             })
             .collect();
 
-        self.checkpoint();
+        if undo {
+            self.checkpoint();
+        }
         // Free points follow the devices they are linked to (on average).
         let mut moves: std::collections::HashMap<Id, Pt> = targets
             .iter()
@@ -4345,9 +4351,13 @@ impl Editor {
         self.active_sheet
     }
 
+    fn sheet(&self, i: usize) -> &Diagram {
+        if i == self.active_sheet { &self.doc } else { &self.sheets[i] }
+    }
+
     /// Sheet `i`'s name, "Sheet <n>" if it has none.
     pub fn sheet_name(&self, i: usize) -> String {
-        let name = if i == self.active_sheet { &self.doc.name } else { &self.sheets[i].name };
+        let name = &self.sheet(i).name;
         if name.trim().is_empty() { self.language.numbered("name.sheet", i + 1) } else { name.clone() }
     }
 
@@ -4355,7 +4365,7 @@ impl Editor {
     pub fn sheets_json(&self) -> String {
         let tabs: Vec<serde_json::Value> = (0..self.sheet_count())
             .map(|i| {
-                let d = if i == self.active_sheet { &self.doc } else { &self.sheets[i] };
+                let d = self.sheet(i);
                 let empty = d.devices.is_empty() && d.notes.is_empty() && d.points.is_empty() && d.links.is_empty();
                 serde_json::json!({"name": self.sheet_name(i), "active": i == self.active_sheet, "empty": empty})
             })
@@ -4469,7 +4479,11 @@ impl Editor {
     /// ports facing their lines and lines kept clear of devices. Returns
     /// how many devices were arranged, or what went wrong.
     pub fn layout_document(&mut self, kind: &str, gap: f64) -> Result<usize, String> {
-        crate::layout::Layout::parse(kind).ok_or_else(|| self.language.format("cli.unknownLayout", &[("kind", kind)]))?;
+        self.layout_document_in(kind, gap, self.language)
+    }
+
+    pub fn layout_document_in(&mut self, kind: &str, gap: f64, diagnostics: crate::i18n::Language) -> Result<usize, String> {
+        let kind = crate::layout::Layout::parse(kind).ok_or_else(|| diagnostics.format("cli.unknownLayout", &[("kind", kind)]))?;
         let shown = self.active_sheet();
         let mut arranged = 0;
         for i in 0..self.sheet_count() {
@@ -4491,7 +4505,7 @@ impl Editor {
                     (d.x, d.y) = ((k % 8) as f64 * 200.0, (k / 8) as f64 * 140.0);
                 }
             }
-            if self.doc.devices.len() >= 2 && self.auto_layout(kind, gap, true, true) {
+            if self.doc.devices.len() >= 2 && self.apply_layout(kind, gap, true, true, true) {
                 arranged += self.doc.devices.len();
             }
         }
@@ -4566,9 +4580,8 @@ impl Editor {
         for d in self.doc.devices.iter_mut() {
             d.layer = home;
         }
-        if !self.doc.devices.is_empty() {
-            self.auto_layout("hierarchy", 60.0, true, true);
-        }
+        // The import is one undo step, including the layout of each new sheet.
+        self.apply_layout(crate::layout::Layout::Hierarchy, 60.0, true, true, false);
         for (id, layer) in layers {
             if let Some(d) = self.doc.device_mut(id) {
                 d.layer = layer;
@@ -4586,7 +4599,6 @@ impl Editor {
         let opts = netbox_options(options, self.language)?;
         let site = crate::netbox::site_diagram(&data, &opts);
         let locations = crate::netbox::location_diagrams(&data, &opts);
-        let before = (self.doc.clone(), self.sheets.clone(), self.active_sheet);
         let mut all = self.all_sheets();
         if all[0].source.is_empty() {
             all[0].source = site.source.clone();
@@ -4614,15 +4626,17 @@ impl Editor {
             }
         }
         let new: Vec<Diagram> = locations.into_iter().filter(|f| !all.iter().any(|s| s.source == f.source)).collect();
-        let (added, changed) = (new.len(), total != crate::netbox::Refreshed::default() || sheets_renamed > 0);
-        if added == 0 && !changed {
-            self.status = total.summary();
+        // The summary does not count every change (ports, traces and empty layers).
+        let added = new.len();
+        if added == 0 && all.iter().enumerate().all(|(i, sheet)| sheet == self.sheet(i)) {
+            self.status = "Up to date with NetBox.".into();
             return Ok(());
         }
         let first_new = all.len();
         let frame = all.iter().flat_map(|d| d.layers.iter()).find(|l| l.frame.is_some()).cloned();
         let site_name = data.site.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
         all.extend(new);
+        self.push_undo(self.doc.clone());
         let shown = self.active_sheet;
         self.view_reset();
         self.set_sheets(all, shown);
@@ -4631,13 +4645,7 @@ impl Editor {
             self.dress_netbox_sheet(frame.clone(), &site_name);
         }
         self.switch_sheet(shown);
-        self.undo.push(Saved { doc: before.0, sheets: before.1, active: before.2 });
-        if self.undo.len() > UNDO_LIMIT {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
         self.touch();
-        self.selection = Selection::None;
         let mut status = total.summary_with_gone_layers(&gone_layers);
         if sheets_renamed > 0 {
             status = format!("{} {sheets_renamed} location sheet{} renamed.", status, if sheets_renamed == 1 { "" } else { "s" });
@@ -4678,7 +4686,6 @@ impl Editor {
         }
         let picked: std::collections::HashSet<String> = chosen.items.into_iter().collect();
         let pick = |d: &Diagram| if chosen.all { d.clone() } else { crate::netbox::select(d, &picked) };
-        let before = Saved { doc: self.doc.clone(), sheets: self.sheets.clone(), active: self.active_sheet };
         if new_sheet {
             let mut sheet = pick(&site);
             if sheet.devices.is_empty() {
@@ -4699,6 +4706,7 @@ impl Editor {
             let (devices, links) = (sheet.devices.len(), sheet.links.len());
             all.push(sheet);
             let last = all.len() - 1;
+            self.push_undo(self.doc.clone());
             self.view_reset();
             self.set_sheets(all, last);
             self.switch_sheet(last);
@@ -4708,18 +4716,16 @@ impl Editor {
             ]);
         } else {
             let fresh = pick(&site);
+            let before = self.doc.clone();
             let r = if chosen.all { crate::netbox::refresh(&mut self.doc, &fresh) } else { crate::netbox::refresh_partial(&mut self.doc, &fresh) };
-            self.status = r.summary();
-            if r == crate::netbox::Refreshed::default() {
+            if self.doc == before {
+                self.status = "Up to date with NetBox.".into();
                 return Ok(());
             }
+            self.push_undo(before);
+            self.status = r.summary();
             self.selection = Selection::None;
         }
-        self.undo.push(before);
-        if self.undo.len() > UNDO_LIMIT {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
         self.touch();
         Ok(())
     }
@@ -4728,7 +4734,7 @@ impl Editor {
     /// false if there is none.
     pub fn show_sheet_of(&mut self, source: &str) -> bool {
         let found = (0..self.sheet_count()).find(|&i| {
-            let d = if i == self.active_sheet { &self.doc } else { &self.sheets[i] };
+            let d = self.sheet(i);
             !source.is_empty() && d.source == source
         });
         if let Some(i) = found {

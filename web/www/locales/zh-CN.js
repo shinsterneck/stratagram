@@ -528,6 +528,7 @@ export default {
     "status.movedEnd": "已移动连线端点。",
     "status.movedLayer": "已移动图层“{name}”。",
     "status.nestedLayer": "已将图层“{name}”移到“{parent}”下。",
+    "status.netboxUpdated": "已从 NetBox 更新。",
     "status.netboxCurrent": "已与 NetBox 同步。",
     "status.netboxFailed": "无法从 NetBox 获取站点：{error}",
     "status.newFile": "新文件 {name}",

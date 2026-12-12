@@ -840,7 +840,7 @@ impl Refreshed {
             let quoted = serde_json::to_string(name).expect("serializing a string");
             parts.push(format!("{count} gone (on the layer {quoted})"));
         }
-        if parts.is_empty() { "Up to date with NetBox.".into() } else { format!("From NetBox: {}.", parts.join(", ")) }
+        if parts.is_empty() { "Updated from NetBox.".into() } else { format!("From NetBox: {}.", parts.join(", ")) }
     }
 }
 
@@ -885,7 +885,9 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
 
     // Devices and their ports: fresh ids to ids in `doc`.
     let mut new_ports: Vec<Endpoint> = vec![];
-    let mut dev_map: HashMap<Id, Id> = HashMap::new();
+    let mut known_links: HashSet<_> = doc.links.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.clone()).collect();
+    let new_ends: HashSet<_> = fresh.links.iter().filter(|l| !known_links.contains(&l.source))
+        .flat_map(|l| [l.from.port, l.to.port]).collect();
     let mut port_map: HashMap<Id, Endpoint> = HashMap::new();
     let mut new_devices = vec![];
     for f in &fresh.devices {
@@ -953,8 +955,11 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
                 id
             }
         };
-        dev_map.insert(f.id, id);
         for fp in &f.ports {
+            // A circuit's port stands for just its end of a cable.
+            if fp.source.is_empty() && !new_ends.contains(&fp.id) {
+                continue;
+            }
             let existing = doc.device(id).and_then(|d| d.ports.iter().find(|p| !fp.source.is_empty() && p.source == fp.source)).map(|p| p.id);
             let port = match existing {
                 Some(port) => {
@@ -984,8 +989,6 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
     }
 
     // Links.
-    let mut known_links: std::collections::HashSet<String> =
-        doc.links.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.clone()).collect();
     for fl in &fresh.links {
         if known_links.contains(&fl.source) {
             let moves = |l: &crate::model::Link| gone_layer.is_some() && Some(l.layer) == gone_layer || regroup && Some(l.layer) == home;
@@ -1067,30 +1070,35 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
         doc.traces = traces;
     }
 
-    let fresh_sources: HashSet<&str> = fresh.layers.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.as_str()).collect();
-    loop {
-        let empty: Vec<Id> = doc
-            .layers
-            .iter()
-            .filter(|l| {
-                let gone_own = !partial && !l.source.is_empty() && !fresh_sources.contains(l.source.as_str());
-                let emptied_type = l.netbox_group.starts_with("type/") && Some(l.id) != home;
-                gone_own || emptied_type
-            })
-            .filter(|l| doc.layer_count(l.id) == 0 && !doc.layers.iter().any(|x| x.parent == l.id) && l.id != doc.active_layer)
-            .map(|l| l.id)
-            .collect();
-        if empty.is_empty() {
-            break;
-        }
-        for id in empty {
-            doc.remove_layer(id);
+    // Only a full refresh tells us which layers are no longer needed.
+    if !partial {
+        let sources: HashSet<_> = fresh.layers.iter().map(|l| l.source.as_str()).collect();
+        loop {
+            let empty: Vec<_> = doc.layers.iter().filter(|l| {
+                let gone = !l.source.is_empty() && !sources.contains(l.source.as_str());
+                let group = l.netbox_group.starts_with("type/") && Some(l.id) != home;
+                (gone || group) && l.id != doc.active_layer && empty_leaf(doc, l.id)
+            }).map(|l| l.id).collect();
+            // Locked layers stay. Only a removal can leave another parent empty.
+            let count = doc.layers.len();
+            for id in empty {
+                doc.remove_layer(id);
+            }
+            if doc.layers.len() == count {
+                break;
+            }
         }
     }
 
     place_new(doc, &new_devices);
     face_new_ports(doc, &new_ports);
     out
+}
+
+// A port can be on a layer of its own, apart from its device.
+fn empty_leaf(doc: &Diagram, id: Id) -> bool {
+    doc.layer_count(id) == 0 && !doc.layers.iter().any(|l| l.parent == id)
+        && !doc.devices.iter().flat_map(|d| &d.ports).any(|p| p.layer == id)
 }
 
 pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
@@ -1102,6 +1110,10 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
     }
     let ports: HashSet<Id> = d.devices.iter().flat_map(|x| x.ports.iter().map(|p| p.id)).collect();
     d.links.retain(|l| ports.contains(&l.from.port) && ports.contains(&l.to.port));
+    let ends: HashSet<_> = d.links.iter().flat_map(|l| [l.from.port, l.to.port]).collect();
+    for x in &mut d.devices {
+        x.ports.retain(|p| !p.source.is_empty() || ends.contains(&p.id));
+    }
     let links: HashSet<Id> = d.links.iter().map(|l| l.id).collect();
     d.traces.retain(|t| t.links.iter().all(|l| links.contains(l)));
     let first = d.layers.first().map(|l| l.id);
@@ -1110,8 +1122,7 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
             .layers
             .iter()
             .filter(|l| Some(l.id) != first && l.frame.is_none())
-            .filter(|l| d.layer_count(l.id) == 0 && !d.layers.iter().any(|x| x.parent == l.id))
-            .filter(|l| !d.devices.iter().any(|x| x.ports.iter().any(|p| p.layer == l.id)))
+            .filter(|l| empty_leaf(&d, l.id))
             .map(|l| l.id)
             .collect();
         if empty.is_empty() {
@@ -1196,8 +1207,7 @@ fn layer_like(doc: &mut Diagram, fresh: &Diagram, id: Id) -> Option<Id> {
         if let Some(layer) = siblings.next()
             && siblings.next().is_none()
             && layer.source.is_empty() && layer.netbox_group.is_empty()
-            && doc.layer_count(layer.id) == 0 && !doc.layers.iter().any(|l| l.parent == layer.id)
-            && !doc.devices.iter().flat_map(|d| &d.ports).any(|p| p.layer == layer.id)
+            && empty_leaf(doc, layer.id)
         {
             let id = layer.id;
             doc.layer_mut(id)?.netbox_group = fl.netbox_group.clone();
@@ -1709,6 +1719,30 @@ mod tests {
     }
 
     #[test]
+    fn refresh_keeps_locked_layers_and_layers_used_only_by_ports() {
+        let mut e = crate::editor::Editor::default();
+        let site = site().to_string();
+        e.import_netbox(&site, "").unwrap();
+        let home = e.doc.active_layer;
+        let ports = e.doc.add_layer("Ports");
+        let locked = e.doc.add_layer("Locked");
+        let empty = e.doc.add_layer("Empty");
+        for id in [ports, locked, empty] {
+            e.doc.layer_mut(id).unwrap().netbox_group = format!("type/{id}");
+        }
+        e.doc.layer_mut(locked).unwrap().locked = true;
+        e.doc.devices[0].ports[0].layer = ports;
+        e.doc.active_layer = home;
+        e.saved_as("site.stratagram");
+        e.refresh_netbox(&site, "").unwrap();
+        assert_eq!(e.doc.devices[0].ports[0].layer, ports);
+        assert!(e.doc.layer(locked).is_some() && e.doc.layer(empty).is_none());
+        assert!(e.dirty);
+        e.undo();
+        assert!(e.doc.layer(empty).is_some());
+    }
+
+    #[test]
     fn refresh_reuses_unique_empty_legacy_type_layers_only() {
         let data: SiteData = serde_json::from_value(site()).unwrap();
         let opts = Options { type_layers: true, ..Options::default() };
@@ -1824,6 +1858,7 @@ mod tests {
         // Nothing new: nothing to undo either.
         e.refresh_netbox(&site().to_string(), "").unwrap();
         assert_eq!(e.status, "Up to date with NetBox.");
+        e.import_netbox_selection(&site().to_string(), "", r#"{"items":["circuits.circuit:5"]}"#, false).unwrap();
         assert!(!e.can_undo());
     }
 

@@ -85,6 +85,7 @@ export default {
     "status.linked": "Link created. Set arrows and style in the panel on the right.",
     "status.hiddenCables": "This line stands for cables through hidden devices: show their layer to change its route.",
     "status.deepZoom": "Deep zoom: zoom into a device as far as you like and add things inside it; they are made at that zoom's scale and fade out when you zoom back out. Ctrl+I turns it off.",
+    "status.netboxUpdated": "Updated from NetBox.",
     "status.netboxCurrent": "Up to date with NetBox.",
     "error.svg": "cannot draw the SVG",
     "error.permission": "not allowed",

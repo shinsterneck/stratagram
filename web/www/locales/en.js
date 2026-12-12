@@ -528,6 +528,7 @@ export default {
     "status.movedEnd": "Moved the end of the line.",
     "status.movedLayer": "Moved layer {name}.",
     "status.nestedLayer": "Moved layer {name} under {parent}.",
+    "status.netboxUpdated": "Updated from NetBox.",
     "status.netboxCurrent": "Up to date with NetBox.",
     "status.netboxFailed": "Cannot get the site from NetBox: {error}",
     "status.newFile": "New file {name}",

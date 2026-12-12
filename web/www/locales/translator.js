@@ -66,7 +66,7 @@ export function createTranslator(en, zhCN, coreMessages) {
         if (!message) return message
         const key = coreKeys.get(message)
         if (key) return translate(language, key)
-        if (/^(From NetBox:|Up to date with NetBox\.)/.test(message)) {
+        if (/^(From NetBox:|Updated from NetBox\.)/.test(message)) {
             const suffix = / (\d+ (?:new )?location sheets? (?:added|renamed)\.)$/.exec(message)
             if (suffix) return translateStatus(language, message.slice(0, suffix.index)) + " " + translateStatus(language, suffix[1])
         }
