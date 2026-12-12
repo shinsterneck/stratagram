@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict"
 import test from "node:test"
-import { MessageError, matchLanguage, translate, translateStatus, translateTip } from "../www/locales/messages.mjs"
-import en from "../www/locales/en.mjs"
-import coreMessages from "../www/locales/core-messages.mjs"
-import zhCN from "../www/locales/zh-CN.mjs"
+import { MessageError, matchLanguage, translate, translateStatus, translateTip } from "../www/locales/messages.js"
+import { createTranslator } from "../www/locales/translator.js"
+import en from "../www/locales/en.js"
+import coreMessages from "../www/locales/core-messages.js"
+import zhCN from "../www/locales/zh-CN.js"
 
 test("pick the first supported language and fall back to English", () => {
     assert.equal(matchLanguage(["de-DE", "zh-Hans-CN", "en-US"]), "zh-CN")
@@ -14,10 +15,16 @@ test("pick the first supported language and fall back to English", () => {
     assert.equal(translate("zh-CN", "file.save"), "保存")
 })
 
-test("catalogs have identical keys and retain named parameters", () => {
-    assert.deepEqual(Object.keys(zhCN).sort(), Object.keys(en).sort())
+test("English-only additions work in a partially translated catalog", () => {
+    const partial = createTranslator(en, { "language.name": "简体中文" }, coreMessages)
+    assert.equal(partial.translate("zh-CN", "file.save"), "Save")
+    assert.equal(partial.translate("zh-CN", "status.exported", { name: "图.svg" }), "Exported 图.svg")
+})
+
+test("translations use known keys and retain named parameters", () => {
     const parameters = text => [...new Set(text.match(/\{\w+\}/g) || [])].sort()
     for (const [key, translation] of Object.entries(zhCN)) {
+        assert.ok(Object.hasOwn(en, key), key)
         assert.deepEqual(parameters(translation), parameters(en[key]), key)
     }
     for (const [key, format] of Object.entries(coreMessages)) {
@@ -28,12 +35,14 @@ test("catalogs have identical keys and retain named parameters", () => {
 
 test("names inside status messages and cable labels stay verbatim", () => {
     const name = "Save {name} $&"
-    assert.equal(translateStatus("zh-CN", "Saved " + name), "已保存 " + name)
+    for (const text of ["Saved as defaults for all templates in config [frame].", "Opened a dialog", "Exported all sheets"]) {
+        assert.equal(translateStatus("zh-CN", text), text)
+    }
+    assert.equal(translate("zh-CN", "status.exported", { name }), "已导出 " + name)
     assert.equal(translateStatus("en", "Saved " + name), "Saved " + name)
     const lines = ["Router  ⟷  Save", "Through hidden devices (2 cables)", "IPsec tunnel · Delete"]
     assert.deepEqual(translateTip("zh-CN", lines), [lines[0], "经过隐藏设备（2 条线缆）", "IPsec 隧道 · Delete"])
 })
-
 
 test("nested application errors retranslate while external errors keep their literal details", () => {
     for (const [key, reason] of [

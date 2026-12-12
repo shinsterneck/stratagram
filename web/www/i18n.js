@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { languages, matchLanguage, translate } from "./locales/messages.mjs"
-export { MessageError } from "./locales/messages.mjs"
+import { languages, matchLanguage, translate } from "./locales/messages.js"
+export { MessageError } from "./locales/messages.js"
 export { languages }
 export const languageEvents = new EventTarget()
 export let language = preferredLanguage()

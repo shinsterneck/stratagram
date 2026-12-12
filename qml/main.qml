@@ -228,7 +228,14 @@ ApplicationWindow {
 
         Menu {
             id: typeMenu
-            title: win.translate("property.type") + (contextMenu.kind !== null ? ": " + (panel.kindItems.find(i => !i.header && i.key === contextMenu.kind)?.name || contextMenu.kind || win.translate("menu.plainDevice")) : "")
+            title: {
+                const type = win.translate("property.type")
+                const kind = contextMenu.kind
+                if (kind === null) return type
+                const label = kind === "" ? win.translate("menu.plainDevice")
+                    : panel.kindItems.find(i => !i.header && i.key === kind)?.name || kind
+                return type + ": " + label
+            }
             enabled: contextMenu.hasDevices
             Instantiator {
                 model: panel.kindItems

@@ -22,7 +22,7 @@
 
 import { composing } from "./keyboard.js"
 import { language, languages, languageEvents, setLanguage, tr } from "./i18n.js"
-import { MessageError, translate, translateStatus } from "./locales/messages.mjs"
+import { MessageError, translate, translateStatus } from "./locales/messages.js"
 import init, { Stratagram } from "./pkg/stratagram_web.js"
 import { DiagramView } from "./canvas.js"
 import { KIND_GROUPS, Panel, h } from "./panel.js"
@@ -105,6 +105,7 @@ export class App {
             this.el.lang = language
             this.ctl.setLanguage(language)
             this.buildToolbar()
+            this.updateBar()
             this.quick.value = quick
             this.deepButton.classList.toggle("sg-on", this.view.deepZoom)
             this.zoomLabel.textContent = Math.round(this.view.zoom * 100) + "%"
@@ -453,7 +454,7 @@ export class App {
     }
 
     scrollingBar(bar) {
-        const fade = (side, glyph, dx) => h("div", { className: "sg-barfade sg-" + side, title: "More",
+        const fade = (side, glyph, dx) => h("div", { className: "sg-barfade sg-" + side,
                                                      onclick: () => bar.scrollBy({ left: dx, behavior: "smooth" }) }, glyph)
         const left = fade("left", "‹", -300), right = fade("right", "›", 300)
         const update = () => {
@@ -469,7 +470,12 @@ export class App {
             e.preventDefault()
             bar.scrollLeft += e.deltaY
         }, { passive: false })
-        new ResizeObserver(update).observe(bar)
+        this.updateBar = () => {
+            left.title = right.title = tr("ui.more")
+            update()
+        }
+        this.barObserver = new ResizeObserver(this.updateBar)
+        this.barObserver.observe(bar)
         return h("div", { className: "sg-barwrap" }, bar, left, right)
     }
 
@@ -655,6 +661,7 @@ export class App {
 
     // Stop listening to the page (when the editor is taken off it).
     destroy() {
+        this.barObserver.disconnect()
         languageEvents.removeEventListener("change", this.languageChanged)
         document.removeEventListener("keydown", this.keyHandler)
         document.removeEventListener("copy", this.copyHandler)

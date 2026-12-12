@@ -21,12 +21,34 @@ fn cli_language() -> Language {
         .map_or_else(|| Language::from_tag(&bridge::qobject::system_language().to_string()), |tag| Language::from_tag(&tag))
 }
 
+fn load_cli(input: &str, diagnostics: Language, content: Language) -> Result<editor::Editor, String> {
+    let mut ed = editor::Editor::default();
+    ed.language = diagnostics;
+    ed.load(std::path::Path::new(input))?;
+    ed.set_language(content);
+    Ok(ed)
+}
+
 /// Headless conversions, so diagrams can be produced from scripts.
 fn run_cli(args: &[String]) -> Option<i32> {
-    // `--theme NAME`, anywhere: the colors of SVG and PNG exports.
+    // Keep generated files reproducible across machines. Only diagnostics follow the locale.
     let lang = cli_language();
     let usage = lang.text("cli.usage");
     let mut args = args.to_vec();
+    let mut content = Language::English;
+    if let Some(i) = args.iter().position(|a| a == "--lang") {
+        let tag = args.get(i + 1).map_or("", String::as_str);
+        content = match tag {
+            "en" => Language::English,
+            "zh-CN" | "zh" => Language::Chinese,
+            _ => {
+                let reason = lang.format("cli.language", &[("name", &format!("{tag:?}"))]);
+                eprintln!("stratagram: {reason}\n{usage}");
+                return Some(2);
+            }
+        };
+        args.drain(i..=i + 1);
+    }
     let mut theme = stratagram_core::theme::Theme::Light;
     if let Some(i) = args.iter().position(|a| a == "--theme") {
         let name = args.get(i + 1).cloned().unwrap_or_default();
@@ -49,7 +71,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
         return Some(0);
     }
     if mode == "--layout" {
-        return Some(run_layout(args, lang));
+        return Some(run_layout(args, lang, content));
     }
     if !mode.starts_with("--export-") {
         return None;
@@ -58,14 +80,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
         eprintln!("{usage}");
         return Some(2);
     };
-    let result = std::fs::read_to_string(input)
-        .map_err(|e| lang.format("cli.read", &[("path", input), ("error", &e.to_string())]))
-        .and_then(|text| {
-            let mut ed = editor::Editor::default();
-            ed.language = lang;
-            ed.load_json(&text, std::path::Path::new(input))?;
-            Ok(ed)
-        })
+    let result = load_cli(input, lang, content)
         .and_then(|ed| {
             let doc = &ed.doc;
             let title = std::path::Path::new(input)
@@ -80,10 +95,10 @@ fn run_cli(args: &[String]) -> Option<i32> {
                 std::fs::write(output, out).map_err(|e| lang.format("cli.write", &[("path", output), ("error", &e.to_string())]))
             };
             match mode {
-                "--export-svg" => write(svg::export_themed_in(doc, &file, theme, lang)),
+                "--export-svg" => write(svg::export_themed_in(doc, &file, theme, content)),
                 "--export-drawio" => write(ed.export_drawio(&title)),
                 "--export-cml" => {
-                    let (yaml, skipped) = stratagram_core::cml::export_in(doc, &title, lang);
+                    let (yaml, skipped) = stratagram_core::cml::export_in(doc, &title, content);
                     let left_out = skipped.summary_in(lang);
                     if !left_out.is_empty() {
                         eprintln!("stratagram: {}", lang.format("cml.skipped", &[("details", &left_out)]));
@@ -99,7 +114,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
                         }
                     };
                     bridge::export_png(
-                        &svg::export_themed_in(doc, &file, theme, lang),
+                        &svg::export_themed_in(doc, &file, theme, content),
                         std::path::Path::new(output),
                         scale,
                         lang,
@@ -119,7 +134,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
 
 /// `--layout KIND IN OUT [SPACING]`: auto layout for a file written by a
 /// script, saved as OUT.
-fn run_layout(args: &[String], lang: Language) -> i32 {
+fn run_layout(args: &[String], lang: Language, content: Language) -> i32 {
     let usage = lang.text("cli.usage");
     let (Some(kind), Some(input), Some(output)) = (args.get(2), args.get(3), args.get(4)) else {
         eprintln!("{usage}");
@@ -133,12 +148,8 @@ fn run_layout(args: &[String], lang: Language) -> i32 {
             return 2;
         }
     };
-    let result = std::fs::read_to_string(input)
-        .map_err(|e| lang.format("cli.read", &[("path", input), ("error", &e.to_string())]))
-        .and_then(|text| {
-            let mut ed = editor::Editor::default();
-            ed.language = lang;
-            ed.load_json(&text, std::path::Path::new(input))?;
+    let result = load_cli(input, lang, content)
+        .and_then(|mut ed| {
             let n = ed.layout_document(kind, gap)?;
             std::fs::write(output, ed.document_json())
                 .map_err(|e| lang.format("cli.write", &[("path", output), ("error", &e.to_string())]))?;

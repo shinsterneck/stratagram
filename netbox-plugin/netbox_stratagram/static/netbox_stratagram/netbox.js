@@ -59,11 +59,11 @@ function importDialog(parent, tree) {
             for (const c of n.children) collect(c, out)
         }
         const list = el("div", { className: "sg-import-tree" })
-        const importButton = el("button", { className: "sg-import-go", textContent: "Import", disabled: true })
+        const importButton = el("button", { className: "sg-import-go", textContent: tr("netbox.import"), disabled: true })
         const target = (value, label, on) => el("label", { className: "sg-import-target" },
             el("input", { type: "radio", name: "sg-import-target", value, checked: on }), label)
-        const here = target("current", "Update this sheet", true)
-        const fresh = target("new", "Add as a new sheet", false)
+        const here = target("current", tr("netbox.current"), true)
+        const fresh = target("new", tr("netbox.newSheet"), false)
         const count = el("span", { className: "sg-import-count" })
         let focusKey = null, focusPart = "box"
         const render = () => {
@@ -81,7 +81,8 @@ function importDialog(parent, tree) {
                 const toggle = el("button", { className: "sg-import-toggle", type: "button", textContent: kids ? (open.has(n.key) ? "▾" : "▸") : "", tabIndex: kids ? 0 : -1 })
                 toggle.dataset.key = n.key
                 if (kids) toggle.addEventListener("click", () => { open.has(n.key) ? open.delete(n.key) : open.add(n.key); focusKey = n.key; focusPart = "toggle"; render() })
-                const kind = n.kind === "device" ? (n.type || "device") : n.kind === "location" ? "location" : n.kind === "port" ? "port" : ""
+                const kind = n.kind === "device" ? (n.type || tr("netbox.device"))
+                    : n.kind === "location" ? tr("netbox.location") : n.kind === "port" ? tr("netbox.port") : ""
                 rows.push(el("div", { className: "sg-import-row", style: `padding-left: ${depth * 18}px` },
                     toggle, el("label", {}, box, el("span", { className: "sg-import-name", textContent: n.name || n.key }),
                         kind ? el("span", { className: "sg-import-kind", textContent: kind }) : null)))
@@ -101,9 +102,9 @@ function importDialog(parent, tree) {
             walk(tree)
             const some = devices.filter(d => state(d) !== "none").length
             importButton.disabled = picked.length === 0
-            count.textContent = checked.size === 0 ? "Nothing selected"
-                : state(tree) === "all" ? "Everything selected"
-                : `${some} of ${devices.length} device${devices.length === 1 ? "" : "s"}`
+            count.textContent = checked.size === 0 ? tr("netbox.nothing")
+                : state(tree) === "all" ? tr("netbox.everything")
+                : tr(devices.length === 1 ? "netbox.pickedOne" : "netbox.pickedMany", { count: some, total: devices.length })
         }
         const close = (result) => { backdrop.remove(); document.removeEventListener("keydown", keys, true); resolve(result) }
         const go = () => {
@@ -120,11 +121,11 @@ function importDialog(parent, tree) {
             if (e.key === "Enter" && !onOtherButton && !importButton.disabled) { e.preventDefault(); go() }
         }
         importButton.addEventListener("click", go)
-        const cancel = el("button", { className: "sg-import-cancel", type: "button", textContent: "Cancel" })
+        const cancel = el("button", { className: "sg-import-cancel", type: "button", textContent: tr("action.cancel") })
         cancel.addEventListener("click", () => close(null))
         const dialog = el("div", { className: "sg-import-dialog", role: "dialog" },
-            el("h3", { textContent: "Import from NetBox" }),
-            el("p", { className: "sg-import-hint", textContent: "Choose what to bring in. A location or type brings everything under it; unfold a device to choose single interfaces. Cables come along where both ends are chosen." }),
+            el("h3", { textContent: tr("netbox.importTitle") }),
+            el("p", { className: "sg-import-hint", textContent: tr("netbox.importHint") }),
             list,
             el("div", { className: "sg-import-targets" }, here, fresh),
             el("div", { className: "sg-import-buttons" }, count, cancel, importButton))
@@ -182,11 +183,11 @@ const host = {
                 return
             }
             const tree = app.ctl.netboxTree(data, options)
-            if (!tree) { app.ctl.setStatus("Cannot read the site from NetBox."); app.changed(); return }
+            if (!tree) { app.setStatus("status.siteFailed"); app.changed(); return }
             const choice = await importDialog(app.el, JSON.parse(tree))
             if (choice) {
                 const err = app.ctl.importNetboxSelection(data, options, JSON.stringify(choice.selection), choice.newSheet)
-                if (err) app.ctl.setStatus("Cannot import: " + err)
+                if (err) app.setStatus("status.importFailed", { error: err })
                 app.changed()
                 if (!err && choice.newSheet) app.view.fit()
             }

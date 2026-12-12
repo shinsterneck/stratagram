@@ -721,7 +721,7 @@ impl qobject::DiagramController {
         let svg = crate::svg::export_themed_in(&ed.doc, &ed.file_name(), ed.theme, ed.language);
         match export_png(&svg, &path, PNG_SCALE, ed.language) {
             Ok(()) => {
-                self.set_status_text(format!("Exported {}", path.display()));
+                self.edit(|e| e.report_export(&path));
                 true
             }
             Err(e) => {
@@ -753,13 +753,7 @@ impl qobject::DiagramController {
             self.set_status_text("Only local files can be written".into());
             return false;
         };
-        let msg = match std::fs::write(&path, content) {
-            Ok(()) => format!("Exported {}", path.display()),
-            Err(e) => format!("cannot write {}: {e}", path.display()),
-        };
-        let ok = msg.starts_with("Exported");
-        self.set_status_text(msg);
-        ok
+        self.edit(|e| e.write_export(&path, content))
     }
 
     /// Open the file given on the command line, if any.

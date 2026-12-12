@@ -477,6 +477,7 @@ Pane {
                         "help.connect",
                         "help.addPort",
                         "help.movePort",
+                        "help.moveEnd",
                         "help.edit",
                         "help.quickAdd",
                         "desktopHelp.addText",
@@ -799,7 +800,7 @@ Pane {
                             onValueModified: root.set("y", value)
                         }
                     }
-                    Label { text: "Color" }
+                    Label { text: root.translate("property.color") }
                     ColorPicker {
                         tc: root.tc
                         Layout.fillWidth: true
@@ -810,7 +811,7 @@ Pane {
                     Button {
                         visible: root.type === "point" && root.sel.color !== ""
                         Layout.fillWidth: true
-                        text: "Default color"
+                        text: root.translate("property.defaultColor")
                         onClicked: root.set("color", "")
                     }
                 }
@@ -846,7 +847,7 @@ Pane {
                         value: root.type === "port" ? root.sel.pos : 50
                         onValueModified: root.set("pos", value)
                     }
-                    Label { text: "Color" }
+                    Label { text: root.translate("property.color") }
                     ColorPicker {
                         tc: root.tc
                         Layout.fillWidth: true
@@ -857,7 +858,7 @@ Pane {
                     Button {
                         visible: root.type === "port" && root.sel.color !== ""
                         Layout.fillWidth: true
-                        text: "Default color"
+                        text: root.translate("property.defaultColor")
                         onClicked: root.set("color", "")
                     }
                     // A layer of its own, to show or hide it apart from its device.

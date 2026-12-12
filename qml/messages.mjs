@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+import en from "./en.mjs"
+import coreMessages from "./core-messages.mjs"
+import zhCN from "./zh-CN.mjs"
+import { createTranslator } from "./translator.mjs"
+
+export const { languages, matchLanguage, translate, translateStatus, translateTip, MessageError } = createTranslator(en, zhCN, coreMessages)

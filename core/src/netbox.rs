@@ -122,8 +122,8 @@ pub fn type_layer_name(kind: &str) -> String {
     if kind == "internet" {
         return "Internet".into();
     }
-    // Custom names are verbatim. English inflection applies to the built-in stencils.
-    if !crate::editor::KINDS.iter().any(|(k, _)| *k == kind) {
+    // Preserve non-English labels instead of appending an English suffix.
+    if !kind.is_ascii() {
         return kind.into();
     }
     plural_type_name(kind)
@@ -190,8 +190,9 @@ pub(crate) fn identify_legacy_groups(doc: &mut Diagram) {
         }
     }
     // Names were the only identity of these groups. Their order and show-name
-    // checkboxes were always editable. With duplicate names, prefer the one
-    // containing imported items; leave genuinely ambiguous candidates alone.
+    // checkboxes were always editable. Prefer the layer with imported items.
+    // For cables we must pick one even on a tie: otherwise refresh mistakes
+    // the sheet for an ungrouped one and moves devices off their home layer.
     for (name, group) in [(CABLES_LAYER, "cables"), (OUTSIDE_LAYER, "outside"), (GONE_LAYER, "gone"), ("Layer 1", "base")] {
         let candidates: Vec<_> = doc.layers.iter()
             .filter(|l| l.parent == 0 && l.frame.is_none() && l.source.is_empty() && l.name == name)
@@ -200,8 +201,9 @@ pub(crate) fn identify_legacy_groups(doc: &mut Diagram) {
             doc.links.iter().any(|link| link.layer == *id && !link.source.is_empty())
                 || doc.devices.iter().any(|d| d.layer == *id && !d.source.is_empty())
         }).collect();
-        if let [id] = if candidates.len() == 1 { &candidates[..] } else { &with_imports[..] } {
-            groups.insert(*id, group.to_owned());
+        let preferred = if with_imports.is_empty() { &candidates } else { &with_imports };
+        if (preferred.len() == 1 || group == "cables") && let Some(&id) = preferred.first() {
+            groups.insert(id, group.to_owned());
         }
     }
     for (id, group) in groups {
@@ -1120,37 +1122,37 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
     d
 }
 
-pub fn site_tree(fresh: &Diagram, site: &str) -> Value {
-    fn device(x: &crate::model::Device) -> Value {
+pub fn site_tree(fresh: &Diagram, site: &str, lang: crate::i18n::Language) -> Value {
+    fn device(x: &crate::model::Device, lang: crate::i18n::Language) -> Value {
         let ports: Vec<Value> = x
             .ports
             .iter()
             .filter(|p| !p.source.is_empty())
             .map(|p| serde_json::json!({"key": p.source, "name": if p.name.is_empty() { p.source.clone() } else { p.name.clone() }, "kind": "port"}))
             .collect();
-        serde_json::json!({"key": x.source, "name": x.name, "kind": "device", "type": x.kind, "children": ports})
+        serde_json::json!({"key": x.source, "name": x.name, "kind": "device", "type": crate::shape::kind_label_in(&x.kind, lang), "children": ports})
     }
-    fn layer(doc: &Diagram, id: Id) -> Option<Value> {
+    fn layer(doc: &Diagram, id: Id, lang: crate::i18n::Language) -> Option<Value> {
         let l = doc.layer(id)?;
         if let Some(x) = doc.devices.iter().find(|x| !l.source.is_empty() && x.source == l.source) {
-            return Some(device(x));
+            return Some(device(x, lang));
         }
-        let mut children: Vec<Value> = doc.layers.iter().filter(|c| c.parent == id).filter_map(|c| layer(doc, c.id)).collect();
-        children.extend(doc.devices.iter().filter(|x| x.layer == id && !x.source.is_empty()).map(device));
+        let mut children: Vec<Value> = doc.layers.iter().filter(|c| c.parent == id).filter_map(|c| layer(doc, c.id, lang)).collect();
+        children.extend(doc.devices.iter().filter(|x| x.layer == id && !x.source.is_empty()).map(|x| device(x, lang)));
         if children.is_empty() {
             return None;
         }
         let kind = if l.source.starts_with("dcim.location:") { "location" } else { "group" };
-        Some(serde_json::json!({"key": if l.source.is_empty() { format!("layer:{id}") } else { l.source.clone() }, "name": l.name, "kind": kind, "children": children}))
+        Some(serde_json::json!({"key": if l.source.is_empty() { format!("layer:{id}") } else { l.source.clone() }, "name": l.display_name(lang), "kind": kind, "children": children}))
     }
     let first = fresh.layers.first().map(|l| l.id).unwrap_or(0);
     let mut children: Vec<Value> = fresh
         .layers
         .iter()
-        .filter(|l| l.parent == 0 && l.id != first && l.frame.is_none() && l.name != OUTSIDE_LAYER)
-        .filter_map(|l| layer(fresh, l.id))
+        .filter(|l| l.parent == 0 && l.id != first && l.frame.is_none() && l.netbox_group != "outside")
+        .filter_map(|l| layer(fresh, l.id, lang))
         .collect();
-    children.extend(fresh.devices.iter().filter(|x| x.layer == first && !x.source.is_empty()).map(device));
+    children.extend(fresh.devices.iter().filter(|x| x.layer == first && !x.source.is_empty()).map(|x| device(x, lang)));
     serde_json::json!({"key": "site", "name": site, "kind": "site", "children": children})
 }
 
@@ -1679,13 +1681,30 @@ mod tests {
         assert_eq!(doc.layer(switches).unwrap().display_name(English), "现场交换组");
         assert_eq!(doc.layer(cables).unwrap().display_name(Chinese), "布线");
 
-        for custom in ["自研交换机", "My Appliance"] {
+        for (custom, english) in [("自研交换机", "自研交换机"), ("core switch", "Core switches")] {
             let opts = Options { kinds: [("core-switch".into(), custom.into())].into(), type_layers: true, ..Options::default() };
             let custom_doc = site_diagram(&data, &opts);
             let parent = custom_doc.layer(by_name(&custom_doc, "core-01").layer).unwrap().parent;
             let group = custom_doc.layer(parent).unwrap();
             assert_eq!(group.display_name(Chinese), custom);
-            assert_eq!(group.display_name(English), custom);
+            assert_eq!(group.display_name(English), english);
+        }
+    }
+
+    #[test]
+    fn ambiguous_legacy_cables_do_not_regroup_devices_or_create_a_third_layer() {
+        let data: SiteData = serde_json::from_value(site()).unwrap();
+        let fresh = site_diagram(&data, &Options { type_layers: true, ..Options::default() });
+        let mut doc = site_diagram(&data, &Options::default());
+        let home = by_name(&doc, "core-01").layer;
+        doc.add_layer(CABLES_LAYER);
+        doc.add_layer(CABLES_LAYER);
+        for layer in &mut doc.layers { layer.netbox_group.clear(); }
+        for _ in 0..2 {
+            refresh(&mut doc, &fresh);
+            assert_eq!(by_name(&doc, "core-01").layer, home);
+            assert_eq!(doc.layers.iter().filter(|l| l.name == CABLES_LAYER).count(), 2);
+            assert_eq!(doc.layers.iter().filter(|l| l.netbox_group == "cables").count(), 1);
         }
     }
 
@@ -2092,6 +2111,15 @@ mod tests {
         assert!(core["children"].as_array().unwrap().iter().all(|p| p["kind"] == "port" && p["key"].as_str().unwrap().starts_with("dcim.")));
         e.import_netbox(&site_with_locations().to_string(), opts).unwrap();
         assert!(e.netbox_tree("not json", "").is_err());
+        e.set_language(crate::i18n::Language::Chinese);
+        let zh: Value = serde_json::from_str(&e.netbox_tree(&site_with_locations().to_string(), opts).unwrap()).unwrap();
+        let building = &zh["children"][1];
+        assert_eq!(building["name"], "Building A");
+        assert_eq!(names(building), ["交换机", "Floor 1"]);
+        let device = &building["children"][0]["children"][0];
+        assert_eq!(device["key"], core["key"]);
+        assert_eq!(device["name"], core["name"]);
+        assert_eq!(device["type"], "交换机");
     }
 
     #[test]

@@ -1,8 +1,10 @@
 <RCC>
     <qresource prefix="/stratagram/locales">
-        <file alias="messages.mjs">../web/www/locales/messages.mjs</file>
-        <file alias="en.mjs">../web/www/locales/en.mjs</file>
-        <file alias="core-messages.mjs">../web/www/locales/core-messages.mjs</file>
-        <file alias="zh-CN.mjs">../web/www/locales/zh-CN.mjs</file>
+        <!-- QML uses the .mjs suffix to recognize ES modules. -->
+        <file alias="messages.mjs">messages.mjs</file>
+        <file alias="translator.mjs">../web/www/locales/translator.js</file>
+        <file alias="en.mjs">../web/www/locales/en.js</file>
+        <file alias="core-messages.mjs">../web/www/locales/core-messages.js</file>
+        <file alias="zh-CN.mjs">../web/www/locales/zh-CN.js</file>
     </qresource>
 </RCC>

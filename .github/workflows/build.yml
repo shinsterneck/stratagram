@@ -63,6 +63,14 @@ jobs:
         run: cargo clippy -p stratagram-web --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Desktop app
         run: cargo build --release --locked
+      - name: CLI export language
+        run: |
+          app=target/release/stratagram
+          LC_ALL=C "$app" --export-cml examples/demo.stratagram default.yaml
+          LC_ALL=zh_CN.UTF-8 "$app" --export-cml examples/demo.stratagram localized-shell.yaml
+          cmp default.yaml localized-shell.yaml
+          "$app" --lang zh-CN --export-cml examples/demo.stratagram chinese.yaml
+          grep -q '使用 Stratagram 绘制' chinese.yaml
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

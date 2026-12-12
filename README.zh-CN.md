@@ -18,9 +18,9 @@ Stratagram 是一款网络图编辑器，用几分钟就能画出网络拓扑。
 
 Stratagram 可在 Linux、Windows 或浏览器中运行，也可作为 NetBox 插件，根据站点数据生成网络图。编辑器支持英语和简体中文。在 Web 工具栏或桌面状态栏中选择语言，下次打开时会沿用该选择。
 
-Web 编辑器、NetBox 插件和桌面编辑器共用 `web/www/locales/` 下的界面词库。界面代码使用 `file.save` 等稳定键。修改文案时，编辑 `en.mjs` 和 `zh-CN.mjs` 中的对应条目，两种语言都要保留 `{name}` 等具名占位符。运行 `node --test web/tests/locales.test.mjs` 可检查词库。
+Web 编辑器、NetBox 插件和桌面编辑器共用 `web/www/locales/` 下的界面词库。界面代码使用 `file.save` 等稳定键。新增文案时，先在 `en.js` 中添加条目。`zh-CN.js` 缺少的条目会回退到英文。翻译时请保留 `{name}` 等具名占位符。运行 `node --test web/tests/locales.test.mjs` 可检查词库。
 
-`core-messages.mjs` 将 Rust 控制器返回的消息映射到翻译键。Rust 生成的图中文字、新建文档的默认值以及命令行诊断信息使用 `core/locales/` 下的词库。导出时采用编辑器的当前语言。命令行依次读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，均未设置时采用系统区域设置。切换语言会保留网络图中已有的名称和文本。
+`core-messages.js` 将 Rust 控制器返回的消息映射到翻译键。Rust 生成的图中文字、新建文档的默认值以及命令行诊断信息使用 `core/locales/` 下的词库。导出时采用编辑器的当前语言。命令行导出和布局默认使用英文，可通过 `--lang zh-CN` 或 `--lang en` 指定语言。诊断消息的语言依次读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，均未设置时采用系统区域设置。切换语言会保留网络图中已有的名称和文本。
 
 ![NetBox 中的 Stratagram 编辑器](site/shots/netbox-editor.png)
 

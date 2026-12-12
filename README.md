@@ -25,11 +25,13 @@ language in the web toolbar or the desktop status bar. Your choice is remembered
 
 The web, NetBox and desktop editors share the English and Simplified Chinese catalogs in
 `web/www/locales/`. UI code refers to stable keys such as `file.save`. Edit the corresponding
-entries in `en.mjs` and `zh-CN.mjs` to change a label. Keep named placeholders such as
+entries in `en.js` and optionally `zh-CN.js`. Missing translations fall back to English.
+Keep named placeholders such as
 `{name}` in both translations. Run `node --test web/tests/locales.test.mjs` to check the catalogs.
-`core-messages.mjs` maps messages from the Rust controller to those keys. Rust-generated captions, document
+`core-messages.js` maps messages from the Rust controller to those keys. Rust-generated captions, document
 defaults and CLI diagnostics use the catalogs in `core/locales/`. Exports use the editor’s
-language. The CLI uses `LC_ALL`, `LC_MESSAGES` or `LANG` in that order, then the system locale.
+language. CLI exports and layout default to English. Pass `--lang zh-CN` for Chinese
+or `--lang en` for English. Diagnostic messages use `LC_ALL`, `LC_MESSAGES` or `LANG` in that order, then the system locale.
 Switching languages preserves names and text already stored in the diagram.
 
 ![Stratagram in NetBox](site/shots/netbox-editor.png)

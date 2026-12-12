@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Wire formats emitted by the Rust editor. Keep these independent of editable translations.
 export default {
+    "status.movedEnd": "Moved the end of the line.",
     "status.addedDevice": "Added {count} device",
     "status.addedDevices": "Added {count} devices",
     "status.addedSheet": "Added {name}.",
-    "status.saved": "Saved {name}",
-    "status.opened": "Opened {name}",
-    "status.exported": "Exported {name}",
     "status.pngFailed": "PNG export failed: {error}",
     "status.openFailed": "Cannot open {name}: {error}",
     "status.pasteFailed": "Cannot paste: {error}",

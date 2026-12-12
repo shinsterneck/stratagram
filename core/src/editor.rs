@@ -478,6 +478,8 @@ enum FileErrorContext {
 }
 
 enum ReportedStatus {
+    Message(crate::i18n::Diagnostic),
+    Defaults { template: Option<FrameTemplate>, path: String, section: String },
     FileError { context: FileErrorContext, error: crate::i18n::Diagnostic },
     CmlExport { filename: Option<String>, skipped: crate::cml::Skipped },
 }
@@ -485,6 +487,14 @@ enum ReportedStatus {
 impl ReportedStatus {
     fn render(&self, lang: crate::i18n::Language) -> String {
         match self {
+            Self::Message(message) => message.render(lang),
+            Self::Defaults { template, path, section } => {
+                let scope = match template {
+                    Some(name) => lang.format("defaults.template", &[("template", name.as_str())]),
+                    None => lang.text("defaults.all").to_owned(),
+                };
+                lang.format("defaults.saved", &[("scope", &scope), ("path", path), ("section", section)])
+            }
             Self::FileError { context, error } => {
                 let detail = error.render(lang);
                 match context {
@@ -499,7 +509,7 @@ impl ReportedStatus {
                 let summary = skipped.summary_in(lang);
                 let details = if summary.is_empty() { summary } else { lang.format("cml.skipped", &[("details", &summary)]) };
                 match filename {
-                    Some(name) if details.is_empty() => lang.format("cml.exported", &[("name", name)]),
+                    Some(name) if details.is_empty() => lang.format("file.exported", &[("name", name)]),
                     Some(name) => lang.format("cml.exportedWithDetails", &[("name", name), ("details", &details)]),
                     None => details,
                 }
@@ -4135,8 +4145,10 @@ impl Editor {
             self.status = self.language.format("defaults.failed", &[("error", &error)]);
             return false;
         }
-        let scope = if all_templates { self.language.text("defaults.all").to_owned() } else { self.language.format("defaults.template", &[("template", f.template.as_str())]) };
-        self.status = self.language.format("defaults.saved", &[("scope", &scope), ("path", &crate::config::shown(&path)), ("section", &section)]);
+        self.report_status(ReportedStatus::Defaults {
+            template: (!all_templates).then_some(f.template),
+            path: crate::config::shown(&path), section,
+        });
         true
     }
 
@@ -4188,6 +4200,23 @@ impl Editor {
         self.reported_status = Some(reported);
     }
 
+    fn report_message<const N: usize>(&mut self, key: &'static str, args: [(&'static str, String); N]) {
+        self.report_status(ReportedStatus::Message(crate::i18n::Diagnostic::new(key, args)));
+    }
+
+    pub fn report_export(&mut self, path: &Path) {
+        self.report_message("file.exported", [("name", path.display().to_string())]);
+    }
+
+    pub fn write_export(&mut self, path: &Path, content: String) -> bool {
+        if let Err(error) = std::fs::write(path, content) {
+            self.io_error("cli.write", path, error);
+            return false;
+        }
+        self.report_export(path);
+        true
+    }
+
     pub fn report_cml_export(&mut self, filename: Option<String>, skipped: crate::cml::Skipped) {
         self.report_status(ReportedStatus::CmlExport { filename, skipped });
     }
@@ -4227,7 +4256,7 @@ impl Editor {
             ..Editor::default()
         };
         self.set_sheets(sheets, 0);
-        self.status = format!("Opened {}", path.display());
+        self.report_message("file.opened", [("name", path.display().to_string())]);
         Ok(())
     }
 
@@ -4236,7 +4265,7 @@ impl Editor {
     pub fn saved_as(&mut self, name: &str) {
         self.path = Some(PathBuf::from(name));
         self.dirty = false;
-        self.status = format!("Saved {name}");
+        self.report_message("file.saved", [("name", name.into())]);
     }
 
     pub fn save(&mut self, path: &Path) -> Result<(), String> {
@@ -4246,7 +4275,7 @@ impl Editor {
         self.path = Some(path.to_path_buf());
         self.last_dir = path.parent().map(Path::to_path_buf);
         self.dirty = false;
-        self.status = format!("Saved {}", path.display());
+        self.report_message("file.saved", [("name", path.display().to_string())]);
         Ok(())
     }
 
@@ -4607,8 +4636,8 @@ impl Editor {
             self.undo.remove(0);
         }
         self.redo.clear();
-            self.touch();
-            self.selection = Selection::None;
+        self.touch();
+        self.selection = Selection::None;
         let mut status = total.summary_with_gone_layers(&gone_layers);
         if sheets_renamed > 0 {
             status = format!("{} {sheets_renamed} location sheet{} renamed.", status, if sheets_renamed == 1 { "" } else { "s" });
@@ -4621,10 +4650,10 @@ impl Editor {
     }
 
     pub fn netbox_tree(&self, json: &str, options: &str) -> Result<String, String> {
-        let data = crate::netbox::SiteData::parse(json)?;
-        let opts = netbox_options(options)?;
+        let data = crate::netbox::SiteData::parse_in(json, self.language)?;
+        let opts = netbox_options(options, self.language)?;
         let site = data.site.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
-        Ok(crate::netbox::site_tree(&crate::netbox::site_diagram(&data, &opts), &site).to_string())
+        Ok(crate::netbox::site_tree(&crate::netbox::site_diagram(&data, &opts), &site, self.language).to_string())
     }
 
     pub fn import_netbox_selection(&mut self, json: &str, options: &str, selection: &str, new_sheet: bool) -> Result<(), String> {
@@ -4634,12 +4663,12 @@ impl Editor {
             all: bool,
             items: Vec<String>,
         }
-        let chosen: Chosen = serde_json::from_str(selection).map_err(|e| format!("bad selection: {e}"))?;
+        let chosen: Chosen = serde_json::from_str(selection).map_err(|e| self.language.format("netbox.invalidSelection", &[("error", &e.to_string())]))?;
         if !chosen.all && chosen.items.is_empty() {
-            return Err("Nothing selected.".into());
+            return Err(self.language.text("netbox.noneSelected").into());
         }
-        let data = crate::netbox::SiteData::parse(json)?;
-        let opts = netbox_options(options)?;
+        let data = crate::netbox::SiteData::parse_in(json, self.language)?;
+        let opts = netbox_options(options, self.language)?;
         let site = crate::netbox::site_diagram(&data, &opts);
         let locations = crate::netbox::location_diagrams(&data, &opts);
         let netbox_sheet = (self.active_sheet == 0 && self.doc.source.is_empty())
@@ -4653,11 +4682,11 @@ impl Editor {
         if new_sheet {
             let mut sheet = pick(&site);
             if sheet.devices.is_empty() {
-                return Err("NetBox has none of that.".into());
+                return Err(self.language.text("netbox.noMatch").into());
             }
             let site_name = data.site.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
             let mut all = self.all_sheets();
-            let base = if chosen.all { site_name.clone() } else { format!("{} (selection)", if site_name.is_empty() { "NetBox" } else { &site_name }) };
+            let base = if chosen.all { site_name.clone() } else { self.language.format("netbox.selection", &[("site", if site_name.is_empty() { "NetBox" } else { &site_name })]) };
             let mut name = base.clone();
             let mut n = 2;
             while all.iter().any(|s| s.name == name) {
@@ -4674,7 +4703,9 @@ impl Editor {
             self.set_sheets(all, last);
             self.switch_sheet(last);
             self.dress_netbox_sheet(frame, &site_name);
-            self.status = format!("Imported {devices} devices and {links} links from NetBox onto the new sheet \"{name}\".");
+            self.report_message("netbox.imported", [
+                ("devices", devices.to_string()), ("links", links.to_string()), ("name", name),
+            ]);
         } else {
             let fresh = pick(&site);
             let r = if chosen.all { crate::netbox::refresh(&mut self.doc, &fresh) } else { crate::netbox::refresh_partial(&mut self.doc, &fresh) };
@@ -6294,6 +6325,11 @@ mod tests {
         }
         e.set_frame("logo", png.to_str().unwrap());
         assert!(e.save_frame_defaults(true), "{}", e.status);
+        let saved = e.status.clone();
+        e.set_language(crate::i18n::Language::Chinese);
+        assert!(e.status.contains("所有模板"));
+        e.set_language(crate::i18n::Language::English);
+        assert_eq!(e.status, saved);
         let c = crate::config::Config::load(&conf);
         assert_eq!(c.get("frame", "author").as_deref(), Some("Shin"));
         assert_eq!(c.get("frame", "company").as_deref(), Some("ACME, Inc."));

@@ -128,7 +128,22 @@ mod tests {
     }
 
     #[test]
-    fn catalogs_agree_on_keys_and_parameters() {
+    fn file_statuses_keep_literal_names_across_language_changes() {
+        let mut editor = Editor::default();
+        let name = "as defaults for {name}.stratagram";
+        editor.saved_as(name);
+        editor.set_language(Language::Chinese);
+        assert_eq!(editor.status, format!("已保存 {name}"));
+        editor.report_export(std::path::Path::new(name));
+        editor.set_language(Language::English);
+        assert_eq!(editor.status, format!("Exported {name}"));
+        assert!(!editor.write_export(std::path::Path::new("."), String::new()));
+        editor.set_language(Language::Chinese);
+        assert!(editor.status.starts_with("无法写入"));
+    }
+
+    #[test]
+    fn translations_use_known_keys_and_matching_parameters() {
         let parameters = |text: &str| {
             let mut names = text.split('{').skip(1)
                 .map(|part| part.split_once('}').expect("closed placeholder").0.to_owned())
@@ -136,9 +151,8 @@ mod tests {
             names.sort();
             names
         };
-        assert_eq!(EN.len(), ZH.len());
-        for (key, english) in EN.iter() {
-            assert_eq!(parameters(english), parameters(&ZH[key]), "{key}");
+        for (key, translation) in ZH.iter() {
+            assert_eq!(parameters(&EN[key]), parameters(translation), "{key}");
         }
         assert_eq!(Language::Chinese.format("cli.read", &[("path", "网络{error}"), ("error", "EACCES")]), "无法读取 网络{error}：EACCES");
     }
@@ -148,6 +162,7 @@ mod tests {
         let mut ed = Editor::default();
         ed.language = Language::Chinese;
         ed.new_diagram();
+        assert_eq!(crate::shape::kind_label_in("router ", Language::Chinese), "路由器");
         let id = ed.add_device_of("router", Pt::default());
         assert_eq!(ed.doc.device(id).unwrap().name, "路由器 1");
         ed.add_device_of("自定义设备", Pt::default());

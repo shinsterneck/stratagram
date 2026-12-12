@@ -48,7 +48,7 @@ const LINK_KINDS = [["plain", "linkKind.plain"], ["trunk", "linkKind.trunk"], ["
                     ["l3sub", "linkKind.l3sub"], ["capwap", "linkKind.capwap"]]
 
 const HELP = [
-    "help.addDevice", "help.connect", "help.addPort", "help.movePort", "help.edit",
+    "help.addDevice", "help.connect", "help.addPort", "help.movePort", "help.moveEnd", "help.edit",
     "help.quickAdd", "help.addText", "help.insertDevice", "help.bend", "help.freePoint",
     "help.select", "help.align", "help.layers", "help.arrange", "help.deepZoom",
     "help.layout", "help.contextMenu", "help.pan", "help.clipboard", "help.keys",
@@ -329,8 +329,8 @@ export class Panel {
             out.push(h("div", { className: "sg-grid2" }, h("label", {}, "X"), h("label", {}, "Y"),
                 number(Math.round(sel.x), -100000, 100000, 10, v => this.set("x", v), 0),
                 number(Math.round(sel.y), -100000, 100000, 10, v => this.set("y", v), 0)))
-            out.push(h("label", {}, "Color"), colorPicker(sel.color, LINK_COLORS, c => this.set("color", c)))
-            if (sel.color) out.push(h("button", { className: "sg-wide", onclick: () => this.set("color", "") }, "Default color"))
+            out.push(h("label", {}, tr("property.color")), colorPicker(sel.color, LINK_COLORS, c => this.set("color", c)))
+            if (sel.color) out.push(h("button", { className: "sg-wide", onclick: () => this.set("color", "") }, tr("property.defaultColor")))
         }
 
         // port
@@ -340,8 +340,8 @@ export class Panel {
             out.push(h("label", {}, tr("property.side")), select(SIDES.map(s => [s, tr("side." + s)]), sel.side, v => this.set("side", v)))
             out.push(h("label", {}, tr("property.sidePosition", { side: tr(sel.side === "left" || sel.side === "right" ? "side.top" : "side.left") })),
                      number(sel.pos, 5, 95, 5, v => this.set("pos", v), 50))
-            out.push(h("label", {}, "Color"), colorPicker(sel.color, LINK_COLORS, c => this.set("color", c)))
-            if (sel.color) out.push(h("button", { className: "sg-wide", onclick: () => this.set("color", "") }, "Default color"))
+            out.push(h("label", {}, tr("property.color")), colorPicker(sel.color, LINK_COLORS, c => this.set("color", c)))
+            if (sel.color) out.push(h("button", { className: "sg-wide", onclick: () => this.set("color", "") }, tr("property.defaultColor")))
             // A layer of its own, to show or hide it apart from its device.
             const itemLayers = (this.layers || []).filter(l => !l.frame)
             const own = itemLayers.find(l => l.id === sel.device_layer)

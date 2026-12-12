@@ -8,7 +8,7 @@
 
 import { composing } from "./keyboard.js"
 import { language } from "./i18n.js"
-import { translateTip } from "./locales/messages.mjs"
+import { translateTip } from "./locales/messages.js"
 
 // The theme's colors around the diagram (scene.ui, see core/src/theme.rs),
 // set on every paint; the diagram's own colors come translated already.

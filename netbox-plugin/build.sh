@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 ../web/build.sh
 # The license goes into the package too.
 cp ../LICENSE ../NOTICE .
-files="../web/www/locales/*.mjs ../web/www/app.js ../web/www/i18n.js ../web/www/keyboard.js ../web/www/canvas.js ../web/www/panel.js ../web/www/stratagram.css ../web/www/pkg/stratagram_web.js ../web/www/pkg/stratagram_web_bg.wasm netbox_stratagram/static/netbox_stratagram/netbox.js"
+files="../web/www/locales/*.js ../web/www/app.js ../web/www/i18n.js ../web/www/keyboard.js ../web/www/canvas.js ../web/www/panel.js ../web/www/stratagram.css ../web/www/pkg/stratagram_web.js ../web/www/pkg/stratagram_web_bg.wasm netbox_stratagram/static/netbox_stratagram/netbox.js"
 hash=$(cat $files | sha256sum | cut -c1-12)
 root=netbox_stratagram/static/netbox_stratagram/editor
 rm -rf "$root"
