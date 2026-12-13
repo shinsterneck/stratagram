@@ -15,7 +15,7 @@ export const KIND_GROUPS = [
     ["deviceGroup.wireless", ["access point", "standalone ap", "managed ap", "wlan controller"]],
     ["deviceGroup.servers", ["server", "client"]],
     ["deviceGroup.virtualization", ["virtual switch", "distributed virtual switch"]],
-    ["deviceGroup.datacenter", ["aci l3out"]],
+    ["deviceGroup.datacenter", ["aci l3out", "lan fabric", "san fabric", "converged fabric", "ai fabric"]],
     ["deviceGroup.cabling", ["patch panel"]],
     ["deviceGroup.cloud", ["internet", "cloud", "aws", "aws transit gateway", "aws direct connect gateway", "azure", "google cloud", "alibaba cloud", "telekom cloud", "stackit"]],
 ]

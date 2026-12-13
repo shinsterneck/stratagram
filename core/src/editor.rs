@@ -47,6 +47,10 @@ pub const KINDS: &[(&str, &str)] = &[
     ("bgp reflector", "#fed7aa"),
     ("virtual switch", "#cfe0fd"),
     ("distributed virtual switch", "#c3d4fa"),
+    ("lan fabric", "#cde8f6"),
+    ("san fabric", "#e4dcf6"),
+    ("converged fabric", "#d3efe3"),
+    ("ai fabric", "#fde0cc"),
 ];
 
 pub fn kind_color(kind: &str) -> Option<&'static str> {
@@ -128,6 +132,11 @@ const KIND_ALIASES: &[(&str, &str)] = &[
     ("l3out", "aci l3out"),
     ("externalroutednetwork", "aci l3out"),
     ("l3outside", "aci l3out"),
+    ("computefabric", "lan fabric"),
+    ("storagefabric", "san fabric"),
+    ("fcfabric", "san fabric"),
+    ("gpufabric", "ai fabric"),
+    ("aibackend", "ai fabric"),
     ("gcp", "google cloud"),
     ("google", "google cloud"),
     ("gcloud", "google cloud"),
@@ -5649,6 +5658,9 @@ mod tests {
         assert_eq!(known_kind("zia"), Some("zscaler"));
         assert_eq!(known_kind("Telekom Cloud"), Some("telekom cloud"));
         assert_eq!(known_kind("STACKIT"), Some("stackit"));
+        assert_eq!(known_kind("AI-Fabric"), Some("ai fabric"));
+        assert_eq!(known_kind("storagefabric"), Some("san fabric"));
+        assert_eq!(known_kind("lan"), None);
         assert!(parse_quick_add(" , |, ").is_empty());
     }
 
@@ -7420,6 +7432,9 @@ mod tests {
         assert_eq!(crate::netbox::kind_for_role("transit-gateway", "Transit Gateway", &o), "aws transit gateway");
         assert_eq!(crate::netbox::kind_for_role("dxgw", "Direct Connect Gateway", &o), "aws direct connect gateway");
         assert_eq!(crate::netbox::kind_for_role("aci-l3out", "ACI L3Out", &o), "aci l3out");
+        assert_eq!(crate::netbox::kind_for_role("ai-fabric", "AI Fabric", &o), "ai fabric");
+        assert_eq!(crate::netbox::kind_for_role("lan-switch", "LAN Switch", &o), "switch");
+        assert_eq!(crate::netbox::kind_for_role("fabric-leaf", "Fabric Leaf", &o), "switch");
     }
 
     #[test]

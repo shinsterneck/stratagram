@@ -15,11 +15,12 @@ use std::fmt::Write;
 
 /// The device kinds, in the order the panel offers them ("" is a plain box).
 #[cfg(test)]
-const KINDS: [&str; 29] = [
+const KINDS: [&str; 33] = [
     "", "router", "switch", "firewall", "load balancer", "server", "cloud", "internet", "client", "access point", "wlan controller", "standalone ap", "managed ap", "aws",
     "aws transit gateway", "aws direct connect gateway", "azure", "google cloud", "alibaba cloud", "telekom cloud", "stackit", "cloud proxy", "zscaler", "ospf router",
     "bgp reflector", "aci l3out",
     "patch panel", "virtual switch", "distributed virtual switch",
+    "lan fabric", "san fabric", "converged fabric", "ai fabric",
 ];
 
 /// The type as printed under a device's name, shortened where the full
@@ -656,6 +657,11 @@ pub fn device_shape(kind: &str, name: &str, r: &Rect, container: bool, panel: Op
             o.round_rect(r, 6.0);
             symbol = Some(((h * 0.25).min(13.0), 9.0, 4.0));
         }
+        "lan fabric" | "san fabric" | "converged fabric" | "ai fabric" => {
+            o.round_rect(r, 10.0);
+            d.round_rect(&Rect { x: x + 3.0, y: y + 3.0, w: w - 6.0, h: h - 6.0 }, 7.0);
+            symbol = Some(((h * 0.25).min(13.0), 10.0, 6.0));
+        }
         "aci l3out" => {
             // A logical exit rather than a box in a rack: rounder.
             o.round_rect(r, (h * 0.3).min(14.0));
@@ -854,6 +860,59 @@ fn draw_symbol(kind: &str, m: &mut Path, f: &mut Path, c: (f64, f64), r: f64) {
                 f.m(a.0, a.1).l(b.0, a.1).l(b.0, b.1).l(a.0, b.1).z();
             }
         }
+        "lan fabric" | "san fabric" | "converged fabric" | "ai fabric" => {
+            let bottoms: &[f64] = match kind {
+                "lan fabric" => &[-0.7, 0.0, 0.7],
+                "converged fabric" | "ai fabric" => &[-0.5, 0.5],
+                _ => &[0.0],
+            };
+            let top = if kind == "lan fabric" { 0.55 } else { 0.35 };
+            for su in [-0.5, 0.5] {
+                let (a, b) = (at(su - 0.2, -0.95), at(su + 0.2, -0.6));
+                f.m(a.0, a.1).l(b.0, a.1).l(b.0, b.1).l(a.0, b.1).z();
+                for &lu in bottoms {
+                    let (p, q) = (at(su, -0.6), at(lu, top));
+                    m.line(p.0, p.1, q.0, q.1);
+                }
+            }
+            let cylinder = |m: &mut Path, u: f64| {
+                let (cx, rx, ry) = (at(u, 0.0).0, 0.32 * r, 0.12 * r);
+                let (y0, y1) = (at(0.0, 0.47).1, at(0.0, 0.85).1);
+                m.ellipse(cx, y0, rx, ry);
+                m.line(cx - rx, y0, cx - rx, y1).line(cx + rx, y0, cx + rx, y1);
+                m.m(cx + rx, y1).arc(cx, y1, rx, ry, 0.0, PI);
+            };
+            match kind {
+                "lan fabric" => {
+                    for &lu in bottoms {
+                        let (a, b) = (at(lu - 0.2, 0.55), at(lu + 0.2, 0.9));
+                        f.m(a.0, a.1).l(b.0, a.1).l(b.0, b.1).l(a.0, b.1).z();
+                    }
+                }
+                "san fabric" => cylinder(m, 0.0),
+                "converged fabric" => {
+                    let (a, b) = (at(-0.8, 0.35), at(-0.2, 0.95));
+                    m.m(a.0, a.1).l(b.0, a.1).l(b.0, b.1).l(a.0, b.1).z();
+                    for v in [0.55, 0.75] {
+                        let (p, q) = (at(-0.7, v), at(-0.3, v));
+                        m.line(p.0, p.1, q.0, q.1);
+                    }
+                    cylinder(m, 0.5);
+                }
+                _ => {
+                    for u in [-0.5, 0.5] {
+                        let (a, b) = (at(u - 0.27, 0.38), at(u + 0.27, 0.92));
+                        m.m(a.0, a.1).l(b.0, a.1).l(b.0, b.1).l(a.0, b.1).z();
+                        for v in [0.55, 0.75] {
+                            let y = at(0.0, v).1;
+                            m.line(at(u - 0.42, 0.0).0, y, a.0, y).line(b.0, y, at(u + 0.42, 0.0).0, y);
+                        }
+                        let (da, db) = (at(u - 0.12, 0.53), at(u + 0.12, 0.77));
+                        f.m(da.0, da.1).l(db.0, da.1).l(db.0, db.1).l(da.0, db.1).z();
+                    }
+                }
+            }
+        }
         "aws direct connect gateway" => {
             // A dedicated link: traffic both ways.
             arrow(m, f, at(-0.95, -0.38), at(0.95, -0.38), 0.5 * r);
@@ -896,6 +955,7 @@ pub fn drawio_style(kind: &str, w: f64, h: f64) -> String {
         "internet" => "ellipse;".into(),
         "access point" | "standalone ap" | "managed ap" => "rounded=1;arcSize=30;".into(),
         "virtual switch" | "distributed virtual switch" => "rounded=1;arcSize=10;dashed=1;".into(),
+        "lan fabric" | "san fabric" | "converged fabric" | "ai fabric" => "rounded=1;arcSize=15;".into(),
         _ => "rounded=1;arcSize=8;".into(),
     }
 }
@@ -926,7 +986,7 @@ mod tests {
                 assert!(px >= r.x - 3.0 && px <= r.x + r.w + 4.0 && py >= r.y - 3.0 && py <= r.y + r.h + 0.01, "{kind}: {px},{py}");
             }
             if ["router", "switch", "load balancer", "server", "access point", "ospf router", "bgp reflector", "wlan controller", "standalone ap", "managed ap", "aws transit gateway", "aws direct connect gateway", "aci l3out",
-                "virtual switch", "distributed virtual switch"]
+                "virtual switch", "distributed virtual switch", "lan fabric", "san fabric", "converged fabric", "ai fabric"]
                 .contains(&kind)
             {
                 assert!(!s.solid.is_empty(), "{kind} has a symbol");
@@ -943,7 +1003,7 @@ mod tests {
         // cloud, the router types the router's pill, the AP modes the AP's
         // box, the cloud proxy the cloud, and the two AWS gateways and
         // the two virtual switches a box.
-        assert_eq!(outlines.len(), KINDS.len() - 2 - PROVIDERS.len() - 2 - 2 - 1 - 1 - 2);
+        assert_eq!(outlines.len(), KINDS.len() - 2 - PROVIDERS.len() - 2 - 2 - 1 - 1 - 2 - 3);
     }
 
     #[test]

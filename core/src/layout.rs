@@ -80,7 +80,7 @@ pub fn kind_rank(kind: &str) -> u8 {
         "firewall" => 1,
         "router" | "ospf router" | "bgp reflector" => 2,
         "load balancer" | "aci l3out" => 3,
-        "switch" | "virtual switch" | "distributed virtual switch" => 4,
+        "switch" | "virtual switch" | "distributed virtual switch" | "lan fabric" | "san fabric" | "converged fabric" | "ai fabric" => 4,
         "patch panel" => 5,
         "wlan controller" => 4,
         "access point" | "standalone ap" | "managed ap" => 5,
