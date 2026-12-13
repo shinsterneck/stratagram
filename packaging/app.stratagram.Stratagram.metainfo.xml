@@ -25,7 +25,7 @@
     </p>
     <p xml:lang="zh-CN">Stratagram 是一款网络图编辑器。使用标准化设备图形和链路线型，可以快速绘制拓扑，让团队成员按相同的规则读图。</p>
     <ul>
-      <li>28 device types with their own shapes, and line types with a meaning: 802.1Q trunk, L2, L3, IPsec, VXLAN, CAPWAP, SD-WAN, MPLS</li>
+      <li>32 device types with their own shapes, and line types with a meaning: 802.1Q trunk, L2, L3, IPsec, VXLAN, CAPWAP, SD-WAN, MPLS</li>
       <li xml:lang="zh-CN">28 种设备类型均有专用图形。链路类型包括 802.1Q Trunk、L2、L3、IPsec、VXLAN、CAPWAP、SD-WAN 和 MPLS。</li>
       <li>Quick add: type “firewall, router, switch” to add devices, drag between ports to connect them, then apply auto layout</li>
       <li xml:lang="zh-CN">快速添加：输入“firewall, router, switch”即可创建设备，再使用自动布局排列。</li>

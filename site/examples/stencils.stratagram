@@ -264,7 +264,7 @@
    "name": "vSwitch",
    "kind": "virtual switch",
    "x": 255,
-   "y": 550,
+   "y": 660,
    "w": 130,
    "h": 64,
    "layer": 1
@@ -274,6 +274,46 @@
    "name": "DVS",
    "kind": "distributed virtual switch",
    "x": 425,
+   "y": 660,
+   "w": 130,
+   "h": 64,
+   "layer": 1
+  },
+  {
+   "id": 37,
+   "name": "LAN fabric",
+   "kind": "lan fabric",
+   "x": 85,
+   "y": 550,
+   "w": 130,
+   "h": 64,
+   "layer": 1
+  },
+  {
+   "id": 38,
+   "name": "SAN fabric",
+   "kind": "san fabric",
+   "x": 255,
+   "y": 550,
+   "w": 130,
+   "h": 64,
+   "layer": 1
+  },
+  {
+   "id": 39,
+   "name": "Converged fabric",
+   "kind": "converged fabric",
+   "x": 425,
+   "y": 550,
+   "w": 130,
+   "h": 64,
+   "layer": 1
+  },
+  {
+   "id": 40,
+   "name": "AI fabric",
+   "kind": "ai fabric",
+   "x": 595,
    "y": 550,
    "w": 130,
    "h": 64,
