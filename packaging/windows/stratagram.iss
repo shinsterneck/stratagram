@@ -44,6 +44,7 @@ SetupIconFile=stratagram.ico
 UninstallDisplayIcon={app}\stratagram.exe
 UninstallDisplayName=Stratagram
 WizardStyle=modern
+ShowLanguageDialog=auto
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\..\dist
