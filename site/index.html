@@ -22,7 +22,6 @@
       <a href="#app" data-page="app">Stratagram</a>
       <a href="#netbox" data-page="netbox">NetBox plugin</a>
     </nav>
-    <div class="spacer"></div>
     <nav class="links">
       <a href="#app-features" data-page="app">Features</a>
       <a href="#app-start" data-page="app">Get started</a>
@@ -35,66 +34,66 @@
 <main>
 
 <!-- the editor -->
-<div class="page" id="app">
+<article class="page" id="app">
 
-  <div class="hero wrap">
+  <header class="hero wrap">
     <span class="eyebrow"><span class="dot"></span>Network diagram editor · v1.3</span>
     <h1>Draw the idea, <span class="grad">not the details.</span></h1>
     <p class="lead">Stratagram is a specialized tool for getting a network onto the screen in minutes.
       Standardized stencils and line types do the styling for you, so you think about the topology,
       and everyone on your team reads the result the same way.</p>
-    <div class="cta">
+    <p class="cta">
       <a class="btn primary" href="#app-start" data-page="app">Get it</a>
       <a class="btn" href="editor/#file=../examples/berlin-hq.stratagram">Try it in your browser</a>
       <a class="btn" href="#netbox" data-page="netbox">NetBox plugin →</a>
       <a class="btn" href="https://github.com/shinsterneck/stratagram">Source on GitHub</a>
-    </div>
-    <div class="facts"><span>Rust + Qt desktop app</span><span>Same editor in the browser</span><span>SVG · PNG · draw.io · CML</span><span>Plain JSON files</span></div>
+    </p>
+    <ul class="facts"><li>Rust + Qt desktop app</li><li>Same editor in the browser</li><li>SVG · PNG · draw.io · CML</li><li>Plain JSON files</li></ul>
 
-    <div class="window">
-      <div class="bar"><i></i><i></i><i></i><span>vienna-dc.stratagram — Stratagram</span></div>
+    <figure class="window">
+      <span class="bar" aria-hidden="true"><i></i><i></i><i></i><span>vienna-dc.stratagram — Stratagram</span></span>
       <a href="shots/desktop-app.png"><img src="shots/desktop-app.png" width="1280" height="800" alt="The Stratagram desktop app: a data center with its rooms and a rack as tinted areas, firewalls and core switches in room 1, an access switch, patch panel and servers in room 2, the properties panel of a selected firewall on the right"></a>
-    </div>
+    </figure>
     <p class="caption">The desktop app with a site overview in a frame; the panel edits the selected firewall.</p>
-  </div>
+  </header>
 
   <section class="wrap" id="app-why">
-    <div class="center">
-      <div class="kicker">Why Stratagram</div>
+    <header class="center">
+      <p class="kicker">Why Stratagram</p>
       <h2>A diagram is a conversation, not artwork.</h2>
       <p class="section-lead">General-purpose drawing tools give you a thousand shapes and a blank page, and every
         diagram ends up looking different. Stratagram gives you a small, fixed visual language for networks, and it
         does the layout. You spend the time on the idea.</p>
-    </div>
+    </header>
     <div class="pillars">
-      <div class="card">
-        <div class="icon">⚡</div>
+      <article class="card">
+        <span class="icon" aria-hidden="true">⚡</span>
         <h3>Ideas first</h3>
         <p>Type <code>Firewall, Router, switch|core-01</code> and press Enter. Drag from a border to connect.
           Pick a layout and the diagram arranges itself. A sketch for a meeting takes minutes, not an afternoon.</p>
-      </div>
-      <div class="card">
-        <div class="icon">◆</div>
+      </article>
+      <article class="card">
+        <span class="icon" aria-hidden="true">◆</span>
         <h3>One visual language</h3>
         <p>Every device type has its shape, symbol and color. Every line type says what it carries: a trunk is a double
           line, a tunnel a band, routed links show their interfaces. There are no styles to invent.</p>
-      </div>
-      <div class="card">
-        <div class="icon">⇄</div>
+      </article>
+      <article class="card">
+        <span class="icon" aria-hidden="true">⇄</span>
         <h3>Made to be shared</h3>
         <p>Because everybody draws with the same stencils, a diagram from a colleague reads at a glance.
           Frames carry title, site, revision and a legend. Files are plain JSON, exports are SVG, PNG and draw.io.</p>
-      </div>
+      </article>
     </div>
   </section>
 
-  <div class="divider wrap"></div>
+  <hr class="divider wrap">
 
   <section class="wrap" id="app-features">
 
-    <div class="feature">
+    <article class="feature">
       <div class="text">
-        <div class="kicker">Standardized stencils</div>
+        <p class="kicker">Standardized stencils</p>
         <h2>28 device types, one look.</h2>
         <p class="section-lead">Routers, switches, firewalls, load balancers, wireless, servers and clients, virtual and
           distributed virtual switches, the internet, and cloud providers with their own tiles. The type sets outline, symbol and color, the same in every diagram,
@@ -105,12 +104,12 @@
           <li><b>Legends</b> in the frame list the line types a diagram uses.</li>
         </ul>
       </div>
-      <div class="shot"><a href="shots/stencils.png"><img src="shots/stencils.png" width="1780" height="1388" loading="lazy" alt="A sheet of all built-in device stencils: router, OSPF router, BGP reflector, switch, load balancer, firewall, cloud proxy, WLAN controller, access points, server, client, internet, clouds and cloud providers, virtual switch and distributed virtual switch"></a></div>
-    </div>
+      <figure class="shot"><a href="shots/stencils.png"><img src="shots/stencils.png" width="1780" height="1388" loading="lazy" alt="A sheet of all built-in device stencils: router, OSPF router, BGP reflector, switch, load balancer, firewall, cloud proxy, WLAN controller, access points, server, client, internet, clouds and cloud providers, virtual switch and distributed virtual switch"></a></figure>
+    </article>
 
-    <div class="feature flip">
+    <article class="feature flip">
       <div class="text">
-        <div class="kicker">Fast</div>
+        <p class="kicker">Fast</p>
         <h2>From empty page to topology in one line.</h2>
         <p class="section-lead">Quick add, connect by dragging, auto layout. The editor fills in what a whiteboard sketch
           leaves out: ports where lines meet, straight lines, room for labels.</p>
@@ -122,8 +121,8 @@
           <li><b>Edit in place</b>: double-click and type; undo for everything.</li>
         </ul>
       </div>
-      <div class="term">
-        <div class="bar">quick add · Ctrl+K</div>
+      <figure class="term">
+        <figcaption class="bar">quick add · Ctrl+K</figcaption>
 <pre><span class="c"># comma separated, type then | and the name</span>
 <span class="p">›</span> <span class="s">Internet, fw|fw-01, fw|fw-02, sw|core-01, sw|core-02, server|esx-01</span>
 
@@ -132,12 +131,12 @@
 <span class="p">$</span> stratagram --export-png site.stratagram site.png
 <span class="p">$</span> stratagram --export-drawio site.stratagram site.drawio
 <span class="p">$</span> stratagram --export-cml site.stratagram lab.yaml   <span class="c"># Cisco Modeling Labs</span></pre>
-      </div>
-    </div>
+      </figure>
+    </article>
 
-    <div class="feature">
+    <article class="feature">
       <div class="text">
-        <div class="kicker">Down to the port</div>
+        <p class="kicker">Down to the port</p>
         <h2>Switches and patch panels, front side up.</h2>
         <p class="section-lead">When it matters which socket a cable is in, switches, routers, firewalls, servers and
           patch panels show their front:
@@ -151,15 +150,15 @@
         </ul>
       </div>
       <div>
-        <div class="shot"><a href="shots/front-panels.png"><img src="shots/front-panels.png" width="2128" height="1080" loading="lazy" alt="A 48-port access switch with four SFP uplinks, an SFP core switch, a copper and a fiber patch panel, cables plugged into numbered sockets, servers below"></a></div>
+        <figure class="shot"><a href="shots/front-panels.png"><img src="shots/front-panels.png" width="2128" height="1080" loading="lazy" alt="A 48-port access switch with four SFP uplinks, an SFP core switch, a copper and a fiber patch panel, cables plugged into numbered sockets, servers below"></a></figure>
         <figure class="shot" style="margin:14px 0 0"><a href="shots/rear-drag.png"><img src="shots/rear-drag.png" width="1140" height="790" loading="lazy" alt="A line being drawn from a server to the bottom edge of a patch panel: socket 7, cabled to the switch at the front, lights up with its tie to the edge before the line is dropped"></a></figure>
         <p class="caption" style="margin:8px 0 0;text-align:center">Dragging to the back of socket 7: it lights up before the drop</p>
       </div>
-    </div>
+    </article>
 
-    <div class="feature flip">
+    <article class="feature flip">
       <div class="text">
-        <div class="kicker">Layers</div>
+        <p class="kicker">Layers</p>
         <h2>Show what the audience needs, keep the rest.</h2>
         <p class="section-lead">Layers and sub-layers, as deep as you like, shown, hidden or locked together. Drag a layer
           to reorder it or onto another to put it underneath; the new parent lights up.</p>
@@ -179,11 +178,11 @@
           <p class="caption" style="margin:0">"Patch panels" layer hidden</p>
         </div>
       </div>
-    </div>
+    </article>
 
-    <div class="feature">
+    <article class="feature">
       <div class="text">
-        <div class="kicker">Deep zoom</div>
+        <p class="kicker">Deep zoom</p>
         <h2>Zoom into a device, keep drawing.</h2>
         <p class="section-lead">Turn on <b>Zoom into</b> (Ctrl+I) and the view zooms in without limit. Zoom into a
           server until it fills the screen and draw its VMs, its vSwitch and their lines inside it, at normal size.
@@ -206,11 +205,11 @@
           <p class="caption" style="margin:0">Zoomed into esx-01: its VMs</p>
         </div>
       </div>
-    </div>
+    </article>
 
-    <div class="feature flip">
+    <article class="feature flip">
       <div class="text">
-        <div class="kicker">Ready to hand over</div>
+        <p class="kicker">Ready to hand over</p>
         <h2>Frames, legends, exports.</h2>
         <p class="section-lead">23 frame templates, from a plain outline to ISO title blocks, revision tables, change
           and incident sheets, each with title, author, site, classification and the date of the last change.
@@ -221,12 +220,12 @@
           <li><b>Cisco Modeling Labs</b>: turn the drawing into a lab topology to run.</li>
         </ul>
       </div>
-      <div class="shot"><a href="shots/hero-diagram.png"><img src="shots/hero-diagram.png" width="2816" height="1864" loading="lazy" alt="An exported PNG: the Berlin HQ network in a site frame with title, site code, legend of line types and the date of the last change"></a></div>
-    </div>
+      <figure class="shot"><a href="shots/hero-diagram.png"><img src="shots/hero-diagram.png" width="2816" height="1864" loading="lazy" alt="An exported PNG: the Berlin HQ network in a site frame with title, site code, legend of line types and the date of the last change"></a></figure>
+    </article>
 
-    <div class="feature">
+    <article class="feature">
       <div class="text">
-        <div class="kicker">Themes</div>
+        <p class="kicker">Themes</p>
         <h2>Light, dark, neon.</h2>
         <p class="section-lead">Pick a theme in the toolbar and the whole editor follows: the canvas, the panels and
           the drawing itself. Fills turn deep, lines and outlines bright, text light, so a diagram reads as well at
@@ -244,13 +243,13 @@
           <button type="button" data-shot="dark" class="on">Dark</button>
           <button type="button" data-shot="neon">Neon</button>
         </div>
-        <div class="shot"><a href="shots/theme-dark.png"><img src="shots/theme-dark.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Dark theme: deep fills with bright outlines and lines on a dark page"></a></div>
+        <figure class="shot"><a href="shots/theme-dark.png"><img src="shots/theme-dark.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Dark theme: deep fills with bright outlines and lines on a dark page"></a></figure>
       </div>
-    </div>
+    </article>
 
-    <div class="feature flip">
+    <article class="feature flip">
       <div class="text">
-        <div class="kicker">Follow the cable</div>
+        <p class="kicker">Follow the cable</p>
         <h2>Which port, which cable?</h2>
         <p class="section-lead">On a switch with 48 sockets, finding where a line ends takes a moment. Stratagram
           shows it: select a line and its ports light up, point at it and it tells you what it connects.</p>
@@ -260,113 +259,113 @@
           <li><b>Through hidden layers too</b>: with the patch panels hidden, the line straight from switch to server can still be selected and tells what is behind it.</li>
         </ul>
       </div>
-      <div class="shot"><a href="shots/follow-cable.png"><img src="shots/follow-cable.png" width="845" height="480" loading="lazy" alt="The uplink from core-01 to access-01 selected, its ports Te1/0/5 and Te1/1/1 lit up; the pointer on the line to srv-04 with a note: pp-r2-01 R4 to srv-04 eth0, end to end (2 cables) access-01 Gi1/0/4 to srv-04 eth0, L2 switched"></a></div>
-    </div>
+      <figure class="shot"><a href="shots/follow-cable.png"><img src="shots/follow-cable.png" width="845" height="480" loading="lazy" alt="The uplink from core-01 to access-01 selected, its ports Te1/0/5 and Te1/1/1 lit up; the pointer on the line to srv-04 with a note: pp-r2-01 R4 to srv-04 eth0, end to end (2 cables) access-01 Gi1/0/4 to srv-04 eth0, L2 switched"></a></figure>
+    </article>
 
   </section>
 
-  <div class="divider wrap"></div>
+  <hr class="divider wrap">
 
   <section class="wrap">
-    <div class="center">
-      <div class="kicker">One editor, three places</div>
+    <header class="center">
+      <p class="kicker">One editor, three places</p>
       <h2>Where you need it.</h2>
       <p class="section-lead">The same editor and the same look everywhere: pick the place that fits the moment.</p>
-    </div>
+    </header>
     <div class="runs">
-      <div class="card">
-        <div class="label">Desktop</div>
+      <article class="card">
+        <p class="label">Desktop</p>
         <h3>Your own workbench</h3>
         <p>Works offline, wherever you are, and your diagrams are plain files next to your other documents. From
           the command line, a script lays out and exports a whole folder of diagrams without opening a window.</p>
-      </div>
-      <div class="card">
-        <div class="label">Browser</div>
+      </article>
+      <article class="card">
+        <p class="label">Browser</p>
         <h3>Nothing to install</h3>
         <p>Open a link and start drawing, on any computer, even one where you may not install software. The same editor
           and the same files as on the desktop, and it can live inside your own portal or wiki.
           <a href="editor/">Open the editor</a>; your diagrams stay on your computer. Installed from the browser, it works offline too.</p>
-      </div>
-      <div class="card">
-        <div class="label">NetBox</div>
+      </article>
+      <article class="card">
+        <p class="label">NetBox</p>
         <h3>Right next to the data</h3>
         <p>Every site and location already has its diagram, drawn from what NetBox knows and brought up to date with
           a click. The team finds it where they already look, and each person sees only what they may see.
           <a href="#netbox" data-page="netbox">More about the plugin →</a></p>
-      </div>
+      </article>
     </div>
   </section>
 
   <section class="wrap" id="app-start">
-    <div class="kicker">Get started</div>
+    <p class="kicker">Get started</p>
     <h2>Start drawing</h2>
     <p class="section-lead">Right away in the browser, or on your desktop: on Linux with Qt 6.8 or newer, on Windows with the installer.</p>
-    <div class="steps">
-      <div class="step"><div>
+    <ol class="steps">
+      <li class="step"><div>
         <h3>In the browser</h3>
         <p>Nothing to install: <a href="editor/#file=../examples/berlin-hq.stratagram">try it with an example</a> or <a href="editor/">start empty</a>. It runs entirely in your browser; diagrams are opened from and saved to your computer, nothing is uploaded. Install it with <strong>Install app</strong> at the bottom right of the editor (Chrome, Edge; in Safari it shows how) and it works offline, in its own window, and opens <code>.stratagram</code> files.</p>
-        <div class="cta">
+        <p class="cta">
           <a class="btn primary" href="editor/#file=../examples/berlin-hq.stratagram">Open the editor</a>
           <a class="btn" href="editor/#install">Install as Web App (PWA)</a>
-        </div>
-      </div></div>
-      <div class="step"><div>
+        </p>
+      </div></li>
+      <li class="step"><div>
         <h3>Linux</h3>
         <p>On Arch Linux and its derivatives, from the AUR: <code>yay -S stratagram-bin</code>. Elsewhere, the <a href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-linux-x86_64.tar.gz">Linux download</a> runs with Qt 6.12 or newer (unpack it into <code>~/.local</code>, see the <a href="https://github.com/shinsterneck/stratagram/wiki/Installation#linux">wiki</a>).</p>
-        <div class="cta"><a class="btn primary" href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-linux-x86_64.tar.gz">Download for Linux</a></div>
+        <p class="cta"><a class="btn primary" href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-linux-x86_64.tar.gz">Download for Linux</a></p>
         <p>With an older Qt, install Qt 6 and build it (step 4); for example on Debian or Ubuntu, and on Fedora as <code>qt6-qtdeclarative-devel qt6-qtsvg-devel</code>:</p>
-        <div class="term"><pre><span class="p">$</span> sudo apt install qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick \
-    qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs</pre></div>
-      </div></div>
-      <div class="step"><div>
+        <figure class="term"><pre><span class="p">$</span> sudo apt install qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick \
+    qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs</pre></figure>
+      </div></li>
+      <li class="step"><div>
         <h3>Windows</h3>
         <p>The <a href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-windows-x64-setup.exe">installer</a> adds Stratagram to the Start menu and opens <code>.stratagram</code> files with it. Or take the <a href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-windows-x64.zip">zip</a> and run it from any folder. Both are on the <a href="https://github.com/shinsterneck/stratagram/releases/latest">release page</a>.</p>
-        <div class="cta">
+        <p class="cta">
           <a class="btn primary" href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-windows-x64-setup.exe">Download installer</a>
           <a class="btn" href="https://github.com/shinsterneck/stratagram/releases/latest/download/stratagram-1.3.0-windows-x64.zip">Zip</a>
-        </div>
-      </div></div>
-      <div class="step"><div>
+        </p>
+      </div></li>
+      <li class="step"><div>
         <h3>Build it</h3>
         <p>The desktop app from source, with Rust 1.85 or newer (on Windows too, see the <a href="https://github.com/shinsterneck/stratagram/wiki/Building-from-source#windows">wiki</a>):</p>
-        <div class="term"><pre><span class="p">$</span> git clone https://github.com/shinsterneck/stratagram.git &amp;&amp; cd stratagram
+        <figure class="term"><pre><span class="p">$</span> git clone https://github.com/shinsterneck/stratagram.git &amp;&amp; cd stratagram
 <span class="p">$</span> cargo build --release
-<span class="p">$</span> ./target/release/stratagram examples/demo.stratagram</pre></div>
+<span class="p">$</span> ./target/release/stratagram examples/demo.stratagram</pre></figure>
         <p>To host the browser editor yourself, build it and serve <code>web/www</code>:</p>
-        <div class="term"><pre><span class="p">$</span> rustup target add wasm32-unknown-unknown
-<span class="p">$</span> web/build.sh &amp;&amp; python3 -m http.server -d web/www 8000</pre></div>
-      </div></div>
-    </div>
+        <figure class="term"><pre><span class="p">$</span> rustup target add wasm32-unknown-unknown
+<span class="p">$</span> web/build.sh &amp;&amp; python3 -m http.server -d web/www 8000</pre></figure>
+      </div></li>
+    </ol>
   </section>
-</div>
+</article>
 
 <!-- NetBox -->
-<div class="page" id="netbox">
+<article class="page" id="netbox">
 
-  <div class="hero wrap">
+  <header class="hero wrap">
     <span class="eyebrow"><span class="dot"></span>NetBox plugin · NetBox 4.5 to 4.7</span>
     <h1>Your NetBox, <span class="grad">drawn.</span></h1>
     <p class="lead">The plugin adds a Diagram tab to every site and location. It draws the site from what NetBox
       knows (devices, cables, circuits, patch panels) with Stratagram's stencils, and keeps your arrangement when NetBox
       changes.</p>
-    <div class="cta">
+    <p class="cta">
       <a class="btn primary" href="#netbox-start">Install the plugin</a>
       <a class="btn" href="#app" data-page="app">← The editor</a>
-    </div>
-    <div class="facts"><span>Site and location tabs</span><span>Refresh without moving things</span><span>Saved in NetBox</span><span>Object permissions</span><span>Light and dark, like NetBox</span></div>
+    </p>
+    <ul class="facts"><li>Site and location tabs</li><li>Refresh without moving things</li><li>Saved in NetBox</li><li>Object permissions</li><li>Light and dark, like NetBox</li></ul>
 
-    <div class="window">
-      <div class="bar"><i></i><i></i><i></i><span>Vienna DC | NetBox</span></div>
+    <figure class="window">
+      <span class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Vienna DC | NetBox</span></span>
       <a href="shots/netbox-editor.png"><img src="shots/netbox-editor.png" width="1920" height="1200" alt="NetBox 4.7 with the Diagram tab of the site Vienna DC: two internet circuits, a firewall pair and core switches in the tinted area of room 1, an access switch in room 2 cabled through a patch panel to four servers in a rack nested inside it, sheets for the site's locations, the selected firewall in the panel and the layers by location"></a>
-    </div>
+    </figure>
     <p class="caption">The Diagram tab of a site in NetBox 4.6, drawn from its devices, cables and circuits. Each
       location is a sheet (tabs at the bottom); the layer tree has a layer per device type and per device.</p>
-  </div>
+  </header>
 
   <section class="wrap">
-    <div class="feature">
+    <article class="feature">
       <div class="text">
-        <div class="kicker">From NetBox</div>
+        <p class="kicker">From NetBox</p>
         <h2>Drawn from your source of truth.</h2>
         <p class="section-lead">No more redrawing a site by hand after every change. The site comes in with its devices
           and cables, laid out from the internet down to the servers.</p>
@@ -378,12 +377,12 @@
           <li><b>Locations</b> get sheets of their own; a location's Diagram tab opens its sheet.</li>
         </ul>
       </div>
-      <div class="shot" style="margin:0 auto;width:min(100%,420px)"><img src="shots/netbox-layers.png" width="330" height="300" loading="lazy" alt="The layer tree in NetBox: Cables, Internet, Firewalls, Switches opened to a layer per switch (access-01, core-01), each with its count of items" style="width:100%"></div>
-    </div>
+      <figure class="shot" style="margin:0 auto;width:min(100%,420px)"><img src="shots/netbox-layers.png" width="330" height="300" loading="lazy" alt="The layer tree in NetBox: Cables, Internet, Firewalls, Switches opened to a layer per switch (access-01, core-01), each with its count of items" style="width:100%"></figure>
+    </article>
 
-    <div class="feature flip">
+    <article class="feature flip">
       <div class="text">
-        <div class="kicker">Stays yours</div>
+        <p class="kicker">Stays yours</p>
         <h2>Refresh, don't redraw.</h2>
         <p class="section-lead">Arrange the diagram, add notes, a frame, layers, and save it in NetBox. When NetBox
           changes, <b>Refresh from NetBox</b> brings it up to date without moving anything you placed.</p>
@@ -398,46 +397,46 @@
         <figure class="shot"><a href="shots/netbox-e2e-shown.png"><img src="shots/netbox-e2e-shown.png" width="700" height="380" loading="lazy" alt="In NetBox: access-01 cabled to the front of patch panel pp-r2-01, its rear ports cabled to four servers"></a><figcaption>Patch panels shown</figcaption></figure>
         <figure class="shot"><a href="shots/netbox-follow.png"><img src="shots/netbox-follow.png" width="700" height="380" loading="lazy" alt="The same with the layer Patch panels hidden: each server's line goes straight to its port on access-01; the line to srv-03 is selected, its ports lit, and a note says access-01 Gi1/0/3 to srv-03 eth0, through hidden devices (2 cables), L2 switched"></a><figcaption>"Patch panels" hidden: end to end along NetBox's cable paths, the line to srv-03 selected and pointed at</figcaption></figure>
       </div>
-    </div>
+    </article>
   </section>
 
   <section class="wrap">
-    <div class="center">
-      <div class="kicker">Themes</div>
+    <header class="center">
+      <p class="kicker">Themes</p>
       <h2>Light or dark, like your NetBox.</h2>
       <p class="section-lead">The editor starts in NetBox's own light or dark mode and switches along with it. Pick
         Dark or Neon in its toolbar to keep one; the browser remembers it. The saved diagram keeps its colors, so
         everyone sees it in their own theme; SVG and PNG exports come out in the one in view.</p>
-    </div>
+    </header>
     <div class="pair" style="margin-top:36px">
       <figure class="shot"><a href="shots/netbox-dark.png"><img src="shots/netbox-dark.png" width="1920" height="1200" loading="lazy" alt="NetBox in dark mode with the site diagram in the Dark theme: deep fills, bright outlines and lines"></a><figcaption>Dark, with NetBox's dark mode</figcaption></figure>
       <figure class="shot"><a href="shots/netbox-neon.png"><img src="shots/netbox-neon.png" width="1920" height="1200" loading="lazy" alt="The same site diagram in the Neon theme: near-black fills with glowing outlines and lines"></a><figcaption>Neon</figcaption></figure>
     </div>
   </section>
 
-  <div class="divider wrap"></div>
+  <hr class="divider wrap">
 
   <section class="wrap">
-    <div class="center">
-      <div class="kicker">Access</div>
+    <header class="center">
+      <p class="kicker">Access</p>
       <h2>Everyone sees what they may see.</h2>
       <p class="section-lead">The data comes from NetBox's own models, filtered by each user's object permissions,
         with no API tokens. Viewing, adding and changing site diagrams are NetBox permissions of their own, constraints included.</p>
-    </div>
+    </header>
   </section>
 
   <section class="wrap" id="netbox-start">
-    <div class="kicker">Install</div>
+    <p class="kicker">Install</p>
     <h2>Add it to NetBox</h2>
-    <div class="steps">
-      <div class="step"><div>
+    <ol class="steps">
+      <li class="step"><div>
         <h3>Install it into NetBox's environment</h3>
         <p>From <a href="https://pypi.org/project/netbox-stratagram/">PyPI</a>. With netbox-docker, add <code>netbox-stratagram</code> to <code>plugin_requirements.txt</code> instead.</p>
-        <div class="term"><pre><span class="p">$</span> sudo /opt/netbox/venv/bin/pip install netbox-stratagram</pre></div>
-      </div></div>
-      <div class="step"><div>
+        <figure class="term"><pre><span class="p">$</span> sudo /opt/netbox/venv/bin/pip install netbox-stratagram</pre></figure>
+      </div></li>
+      <li class="step"><div>
         <h3>Enable it in <code>configuration.py</code></h3>
-        <div class="term"><pre>PLUGINS = [<span class="s">"netbox_stratagram"</span>]
+        <figure class="term"><pre>PLUGINS = [<span class="s">"netbox_stratagram"</span>]
 PLUGINS_CONFIG = {
     <span class="s">"netbox_stratagram"</span>: {
         <span class="s">"kinds"</span>: {<span class="s">"dmz-host"</span>: <span class="s">"server"</span>},   <span class="c"># device type by role, before the built-in guesses</span>
@@ -446,19 +445,19 @@ PLUGINS_CONFIG = {
         <span class="s">"routing"</span>: <span class="s">"orthogonal"</span>,         <span class="c"># or "straight", "around"</span>
         <span class="s">"fronts"</span>: [<span class="s">"switch"</span>],            <span class="c"># drawn with their ports; also "router", "firewall", "server"</span>
     },
-}</pre></div>
-      </div></div>
-      <div class="step"><div>
+}</pre></figure>
+      </div></li>
+      <li class="step"><div>
         <h3>Migrate, collect, restart</h3>
-        <div class="term"><pre><span class="p">$</span> cd /opt/netbox/netbox
+        <figure class="term"><pre><span class="p">$</span> cd /opt/netbox/netbox
 <span class="p">$</span> sudo ../venv/bin/python manage.py migrate
 <span class="p">$</span> sudo ../venv/bin/python manage.py collectstatic --no-input
-<span class="p">$</span> sudo systemctl restart netbox netbox-rq</pre></div>
+<span class="p">$</span> sudo systemctl restart netbox netbox-rq</pre></figure>
         <p>Then grant the object type <code>NetBox Stratagram › Site Diagram</code> (view, and add and change to save) to the users who should see the Diagram tab.</p>
-      </div></div>
-    </div>
+      </div></li>
+    </ol>
   </section>
-</div>
+</article>
 
 </main>
 
