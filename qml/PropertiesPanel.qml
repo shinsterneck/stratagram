@@ -467,39 +467,6 @@ Pane {
                                    "#ea580c", "#7c3aed", "#e20074"]
                         onPicked: (c) => root.setFrame("color", c)
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; height: 1; color: root.tc.line }
-                }
-
-                // help
-                Label {
-                    visible: root.type === "none"
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    color: root.tc.muted
-                    textFormat: Text.StyledText
-                    text: [
-                        "help.addDevice",
-                        "help.connect",
-                        "help.addPort",
-                        "help.movePort",
-                        "help.moveEnd",
-                        "help.edit",
-                        "help.quickAdd",
-                        "desktopHelp.addText",
-                        "help.insertDevice",
-                        "help.bend",
-                        "desktopHelp.freePoint",
-                        "desktopHelp.select",
-                        "desktopHelp.align",
-                        "desktopHelp.layers",
-                        "desktopHelp.arrange",
-                        "desktopHelp.deepZoom",
-                        "desktopHelp.layout",
-                        "help.contextMenu",
-                        "help.pan",
-                        "desktopHelp.clipboard",
-                        "help.keys"
-                    ].map(paragraph => root.translate(paragraph)).join("<br><br>")
                 }
 
                 // device

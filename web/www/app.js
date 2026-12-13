@@ -25,7 +25,7 @@ import { language, languages, languageEvents, setLanguage, tr } from "./i18n.js"
 import { MessageError, translate, translateStatus } from "./locales/messages.js"
 import init, { Stratagram } from "./pkg/stratagram_web.js"
 import { DiagramView } from "./canvas.js"
-import { KIND_GROUPS, Panel, h } from "./panel.js"
+import { HELP, KIND_GROUPS, Panel, h } from "./panel.js"
 
 const LAYOUTS = [
     ["hierarchy", "layout.hierarchy", "layout.hierarchyHint"],
@@ -95,6 +95,8 @@ export class App {
         this.handle = h("div", { className: "sg-handle", onclick: () => this.togglePanel() })
         main.appendChild(this.handle)
         this.panel = new Panel(this, main)
+        this.helpEl = h("aside", { className: "sg-panel sg-helppanel" })
+        main.appendChild(this.helpEl)
         this.el.lang = language
         this.ctl.setLanguage(language)
         this.buildToolbar()
@@ -110,6 +112,7 @@ export class App {
             this.deepButton.classList.toggle("sg-on", this.view.deepZoom)
             this.zoomLabel.textContent = Math.round(this.view.zoom * 100) + "%"
             this.setPanelVisible(this.prefs.get("panelVisible"))
+            this.setHelpVisible(this.helpVisible)
             this.panel.render()
             this.panel.renderLayers()
             this.lastSheets = null
@@ -119,6 +122,7 @@ export class App {
         }
         languageEvents.addEventListener("change", this.languageChanged)
         this.setPanelVisible(this.prefs.get("panelVisible"))
+        this.setHelpVisible(false)
         this.listen()
 
         const initial = this.host.initial
@@ -371,6 +375,7 @@ export class App {
         this.deepButton = b(tr("view.deep"), tr("view.deepHint"), () => this.toggleDeep())
         this.zoomLabel = h("span", { className: "sg-zoom" }, "100%")
         this.panelButton = b(tr("view.panel"), tr("view.panelHint"), () => this.togglePanel())
+        this.helpButton = b(tr("view.help"), tr("view.helpHint"), () => this.toggleHelp())
         // (Buttons the host leaves out are null.)
         const items = [
             ...file, exportButton, sep(),
@@ -392,7 +397,7 @@ export class App {
             this.deepButton,
             b("−", tr("view.zoomOut"), () => view.zoomBy(1 / 1.2)), this.zoomLabel, b("+", tr("view.zoomIn"), () => view.zoomBy(1.2)),
             b(tr("view.fit"), tr("view.fitHint"), () => view.fit()),
-            sep(), this.panelButton]
+            sep(), this.panelButton, this.helpButton]
         this.toolbar.replaceChildren(...items.filter(Boolean))
     }
 
@@ -575,6 +580,18 @@ export class App {
 
     togglePanel() { this.setPanelVisible(!this.prefs.get("panelVisible")) }
 
+    setHelpVisible(on) {
+        this.helpVisible = on
+        this.helpEl.hidden = !on
+        this.helpButton.classList.toggle("sg-on", on)
+        if (on) this.helpEl.replaceChildren(
+            h("div", { className: "sg-inline sg-helphead" }, h("h2", { className: "sg-grow" }, tr("view.help")),
+              h("button", { title: tr("view.helpHint"), onclick: () => this.setHelpVisible(false) }, "\u00d7")),
+            h("div", { className: "sg-help", innerHTML: HELP.map(key => tr(key)).join("<br><br>") }))
+    }
+
+    toggleHelp() { this.setHelpVisible(!this.helpVisible) }
+
     toggleDeep() {
         const on = !this.view.deepZoom
         this.deepButton.classList.toggle("sg-on", on)
@@ -592,6 +609,7 @@ export class App {
             const a = document.activeElement
             if (!this.el.contains(a) && a !== document.body) return
             const ctrl = e.ctrlKey || e.metaKey
+            if (e.key === "F1") { e.preventDefault(); this.toggleHelp(); return }
             if (!ctrl) return
             const key = e.key.toLowerCase()
             const inField = editable(e.target)

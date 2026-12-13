@@ -252,6 +252,9 @@
 .sg-panel .sg-flat { border-color: transparent; background: transparent; }
 .sg-hint { color: var(--sg-muted); margin: 2px 0; font-size: 12px; }
 .sg-help { color: var(--sg-help); font-size: 12.5px; }
+.sg-helppanel { padding: 12px; overflow-y: auto; gap: 8px; }
+.sg-helppanel[hidden] { display: none; }
+.sg-helphead h2 { margin: 0; }
 .sg-row { display: flex; align-items: center; gap: 6px; }
 .sg-row-label { flex: 0 0 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-row > :last-child { flex: 1 1 auto; min-width: 0; }

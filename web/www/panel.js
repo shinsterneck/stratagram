@@ -47,7 +47,7 @@ const LINK_KINDS = [["plain", "linkKind.plain"], ["trunk", "linkKind.trunk"], ["
                     ["sdwan", "term.sdwan"], ["mpls", "term.mpls"], ["l2", "linkKind.l2"], ["l3", "linkKind.l3"],
                     ["l3sub", "linkKind.l3sub"], ["capwap", "linkKind.capwap"]]
 
-const HELP = [
+export const HELP = [
     "help.addDevice", "help.connect", "help.addPort", "help.movePort", "help.moveEnd", "help.edit",
     "help.quickAdd", "help.addText", "help.insertDevice", "help.bend", "help.freePoint",
     "help.select", "help.align", "help.layers", "help.arrange", "help.deepZoom",
@@ -246,7 +246,6 @@ export class Panel {
 
         if (type === "none") {
             out.push(...this.frameSection(sel.frame || null))
-            out.push(h("div", { className: "sg-help", innerHTML: HELP.map(key => tr(key)).join("<br><br>") }))
             return out
         }
         if (multi) out.push(h("p", { className: "sg-hint" }, tr("selection.multipleHint")))
@@ -506,7 +505,6 @@ export class Panel {
                        frame[key] ? h("button", { onclick: () => this.setFrame(key, "") }, tr("action.remove")) : null))
         }
         out.push(h("label", {}, tr("property.color")), colorPicker(frame.color, FRAME_COLORS, c => this.setFrame("color", c)))
-        out.push(h("hr"))
         return out
     }
 

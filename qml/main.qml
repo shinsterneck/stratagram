@@ -19,6 +19,7 @@ ApplicationWindow {
     title: ctl.hasFile ? ctl.title : win.translate(ctl.dirty ? "file.untitledDirty" : "file.untitled")
 
     readonly property var languageIds: Object.keys(Messages.languages)
+    property bool helpVisible: false
     readonly property string language: prefs.language || Messages.matchLanguage(Qt.locale().uiLanguages)
     function translate(key, values) { return Messages.translate(language, key, values) }
 
@@ -291,6 +292,11 @@ ApplicationWindow {
         checkable: true; checked: prefs.panelVisible
         onTriggered: prefs.panelVisible = checked
     }
+    Action {
+        id: actHelp; text: win.translate("view.help"); shortcut: "F1"
+        checkable: true; checked: win.helpVisible
+        onTriggered: win.helpVisible = checked
+    }
     Shortcut { sequence: "Ctrl+K"; onActivated: quickAdd.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+L"; onActivated: layoutPopup.open() }
     // Stacking order one step at a time; Home/End/PageUp/PageDown on the
@@ -452,6 +458,7 @@ ApplicationWindow {
                 ToolButton { action: actFit }
                 ToolSeparator {}
                 ToolButton { action: actPanel }
+                ToolButton { action: actHelp }
             }
         }
         MouseArea {
@@ -601,6 +608,45 @@ ApplicationWindow {
             visible: prefs.panelVisible
             Layout.preferredWidth: 290
             Layout.fillHeight: true
+        }
+
+        Pane {
+            visible: win.helpVisible
+            Layout.preferredWidth: 290
+            Layout.fillHeight: true
+            padding: 12
+            background: Rectangle {
+                color: tc.base
+                Rectangle { width: 1; height: parent.height; color: tc.line }
+            }
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: win.translate("view.help"); font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    ToolButton {
+                        text: "\u00d7"
+                        onClicked: win.helpVisible = false
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: win.translate("view.helpHint")
+                    }
+                }
+                ScrollView {
+                    id: helpScroll
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
+                    Label {
+                        width: helpScroll.availableWidth
+                        wrapMode: Text.WordWrap
+                        color: tc.muted
+                        textFormat: Text.StyledText
+                        text: ["help.addDevice", "help.connect", "help.addPort", "help.movePort", "help.moveEnd", "help.edit", "help.quickAdd", "desktopHelp.addText", "help.insertDevice", "help.bend", "desktopHelp.freePoint", "desktopHelp.select", "desktopHelp.align", "desktopHelp.layers", "desktopHelp.arrange", "desktopHelp.deepZoom", "desktopHelp.layout", "help.contextMenu", "help.pan", "desktopHelp.clipboard", "help.keys"].map(paragraph => win.translate(paragraph)).join("<br><br>")
+                    }
+                }
+            }
         }
     }
 

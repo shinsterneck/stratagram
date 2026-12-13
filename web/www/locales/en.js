@@ -606,6 +606,8 @@ export default {
     "view.fit": "Fit",
     "view.fitHint": "Fit the diagram into view (Ctrl+0)",
     "view.gridHint": "Show the grid (Ctrl+')",
+    "view.help": "Help",
+    "view.helpHint": "Show or hide the help (F1)",
     "view.hidePanel": "Hide panel (Ctrl+B)",
     "view.light": "Light",
     "view.neon": "Neon",
