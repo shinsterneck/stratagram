@@ -488,14 +488,20 @@ Pane {
                     font.bold: true
                     Layout.topMargin: 4
                 }
-                ColumnLayout {
+                GridLayout {
                     visible: root.type === "device"
+                    columns: 2
+                    columnSpacing: 6
                     Layout.fillWidth: true
-                    spacing: 6
-
+                    Label { text: root.translate("property.name"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: root.translate("property.name"); Layout.fillWidth: true }
+                        TextField {
+                            id: deviceName
+                            Layout.fillWidth: true
+                            text: root.type === "device" ? root.sel.name : ""
+                            onTextEdited: root.set("name", text)
+                        }
                         Button {
                             visible: root.type === "device" && root.sel.badge_placed === true
                             text: root.translate("link.autoPosition")
@@ -504,12 +510,6 @@ Pane {
                             ToolTip.delay: 500
                             ToolTip.text: root.translate("layer.tagAutoHint")
                         }
-                    }
-                    TextField {
-                        id: deviceName
-                        Layout.fillWidth: true
-                        text: root.type === "device" ? root.sel.name : ""
-                        onTextEdited: root.set("name", text)
                     }
                 }
 
@@ -531,12 +531,13 @@ Pane {
                     }
                 }
 
-                ColumnLayout {
+                GridLayout {
                     visible: root.dev !== null
+                    columns: 2
+                    columnSpacing: 6
                     Layout.fillWidth: true
-                    spacing: 6
 
-                    Label { text: root.translate("property.type") + (root.dev && root.mixed(root.dev.kind) ? root.translate("value.mixedSuffix") : "") }
+                    Label { text: root.translate("property.type") + (root.dev && root.mixed(root.dev.kind) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     ComboBox {
                         id: kindBox
                         Layout.fillWidth: true
@@ -579,7 +580,7 @@ Pane {
                         }
                     }
 
-                    Label { text: root.translate("property.fillColor") + (root.dev && root.mixed(root.dev.color) ? root.translate("value.mixedSuffix") : "") }
+                    Label { text: root.translate("property.fillColor") + (root.dev && root.mixed(root.dev.color) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     ColorPicker {
                         tc: root.tc
                         translate: root.translate
@@ -594,15 +595,16 @@ Pane {
                 GridLayout {
                     visible: root.type === "device" && root.sel.kind === "patch panel"
                     columns: 2
+                    columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.ports") }
-                    Label { text: root.translate("property.connector") }
+                    Label { text: root.translate("property.ports"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 1; to: 288; editable: true
                         value: root.type === "device" && root.sel.panel_ports ? root.sel.panel_ports : 24
                         onValueModified: root.set("panel_ports", value)
                     }
+                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     ComboBox {
                         Layout.fillWidth: true
                         readonly property var keys: ["rj45", "lc", "sc"]
@@ -618,15 +620,23 @@ Pane {
                 GridLayout {
                     visible: root.type === "device" && !!root.sel.takes_ports
                     columns: 2
+                    columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.portsOrBox") }
-                    Label { text: root.translate("property.connector") }
+                    Label {
+                        text: root.translate("property.ports")
+                        Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight
+                        HoverHandler { id: portsHover }
+                        ToolTip.visible: portsHover.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: root.translate("property.portsOrBox")
+                    }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 0; to: 288; editable: true
                         value: root.type === "device" && root.sel.panel_ports ? root.sel.panel_ports : 0
                         onValueModified: root.set("panel_ports", value)
                     }
+                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     ComboBox {
                         Layout.fillWidth: true
                         readonly property var keys: ["rj45", "sfp"]
@@ -634,15 +644,10 @@ Pane {
                         currentIndex: Math.max(0, keys.indexOf(root.type === "device" ? root.sel.connector : "rj45"))
                         onActivated: (i) => root.set("connector", keys[i])
                     }
-                    Label {
-                        visible: root.type === "device" && root.sel.panel_ports > 0
-                        text: root.translate("property.uplinks")
-                        Layout.columnSpan: 2
-                    }
+                    Label { text: root.translate("property.uplinks"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight; visible: root.type === "device" && root.sel.panel_ports > 0 }
                     SpinBox {
                         visible: root.type === "device" && root.sel.panel_ports > 0
                         Layout.fillWidth: true
-                        Layout.columnSpan: 2
                         from: 0; to: 48; editable: true
                         value: root.type === "device" && root.sel.uplinks ? root.sel.uplinks : 0
                         onValueModified: root.set("uplinks", value)
@@ -652,15 +657,16 @@ Pane {
                 GridLayout {
                     visible: root.dev !== null
                     columns: 2
+                    columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.width") + (root.dev && root.mixed(root.dev.w) ? root.translate("value.mixedSuffix") : "") }
-                    Label { text: root.translate("property.height") + (root.dev && root.mixed(root.dev.h) ? root.translate("value.mixedSuffix") : "") }
+                    Label { text: root.translate("property.width") + (root.dev && root.mixed(root.dev.w) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 40; to: 2000; stepSize: 10; editable: true
                         value: root.dev && !root.mixed(root.dev.w) ? root.dev.w : 120
                         onValueModified: root.setFor("device", "w", value)
                     }
+                    Label { text: root.translate("property.height") + (root.dev && root.mixed(root.dev.h) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 30; to: 2000; stepSize: 10; editable: true

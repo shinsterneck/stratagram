@@ -282,11 +282,12 @@ export class Panel {
 
         // device
         if (multi && dev) out.push(h("h3", {}, plural(sel.devices, "Device", "Devices")))
-        if (type === "device") out.push(h("div", { className: "sg-inline" },
-                                          h("label", {}, tr("property.name")),
-                                          sel.badge_placed ? h("button", { title: tr("layer.tagAutoHint"),
-                                                                           onclick: () => this.set("badge_at", "auto") }, tr("link.autoPosition")) : null),
-                                        text(sel.name, v => this.set("name", v)))
+        if (type === "device") {
+            const name = text(sel.name, v => this.set("name", v))
+            out.push(row(tr("property.name"), sel.badge_placed
+                ? h("div", { className: "sg-inline" }, name, h("button", { title: tr("layer.tagAutoHint"), onclick: () => this.set("badge_at", "auto") }, tr("link.autoPosition")))
+                : name))
+        }
         if (multi && dev) {
             const pattern = h("input", { type: "text", placeholder: tr("property.renameExample") })
             const rename = () => { if (pattern.value.trim() !== "") { this.set("name_pattern", pattern.value); pattern.value = "" } }
@@ -300,40 +301,33 @@ export class Panel {
             const options = [["", tr("property.none")]]
             if (kind && !known) options.push([kind, kind])
             options.push(...KIND_GROUPS.map(([g, list]) => [tr(g), list.map(k => [k, tr("device." + k.replace(/ /g, "_"))])]), ["\u0000other", tr("property.other")])
-            out.push(h("label", {}, tr("property.type") + (kind === null ? tr("value.mixedSuffix") : "")),
-                     select(options, kind, (v) => {
-                         if (v === "\u0000other") {
-                             const typed = prompt(tr("property.deviceType"), kind || "")
-                             if (typed !== null) this.setFor("device", "kind", typed.trim())
-                             else this.render()
-                         } else this.setFor("device", "kind", v)
-                     }))
+            out.push(row(tr("property.type") + (kind === null ? tr("value.mixedSuffix") : ""),
+                         select(options, kind, (v) => {
+                             if (v === "\u0000other") {
+                                 const typed = prompt(tr("property.deviceType"), kind || "")
+                                 if (typed !== null) this.setFor("device", "kind", typed.trim())
+                                 else this.render()
+                             } else this.setFor("device", "kind", v)
+                         })))
             if (type === "device" && kind === "patch panel") {
                 // Its sockets; the panel widens to fit them.
-                out.push(h("div", { className: "sg-grid2" },
-                    h("label", {}, tr("property.ports")), h("label", {}, tr("property.connector")),
-                    number(sel.panel_ports, 1, 288, 1, v => this.set("panel_ports", Math.round(v)), 24),
-                    select([["rj45", tr("term.rj45")], ["lc", tr("property.lcDuplex")], ["sc", tr("term.sc")]], sel.connector, v => this.set("connector", v))))
+                out.push(row(tr("property.ports"), number(sel.panel_ports, 1, 288, 1, v => this.set("panel_ports", Math.round(v)), 24)),
+                         row(tr("property.connector"), select([["rj45", tr("term.rj45")], ["lc", tr("property.lcDuplex")], ["sc", tr("term.sc")]], sel.connector, v => this.set("connector", v))))
             }
             if (type === "device" && sel.takes_ports) {
                 // A switch, router, firewall or server with ports (0: a box):
                 // its front, odd ports on top, even ones below, the uplinks
                 // (SFP) apart at the right.
-                out.push(h("div", { className: "sg-grid2" },
-                    h("label", {}, tr("property.portsOrBox")), h("label", {}, tr("property.connector")),
-                    number(sel.panel_ports, 0, 288, 1, v => this.set("panel_ports", Math.round(v)), 0),
-                    select([["rj45", tr("term.rj45")], ["sfp", tr("term.sfp")]], sel.connector, v => this.set("connector", v))))
-                if (sel.panel_ports > 0) {
-                    out.push(h("label", {}, tr("property.uplinks")),
-                             number(sel.uplinks, 0, 48, 1, v => this.set("uplinks", Math.round(v)), 0))
-                }
+                const ports = row(tr("property.ports"), number(sel.panel_ports, 0, 288, 1, v => this.set("panel_ports", Math.round(v)), 0))
+                ports.title = ports.firstChild.title = tr("property.portsOrBox")
+                out.push(ports,
+                         row(tr("property.connector"), select([["rj45", tr("term.rj45")], ["sfp", tr("term.sfp")]], sel.connector, v => this.set("connector", v))))
+                if (sel.panel_ports > 0) out.push(row(tr("property.uplinks"), number(sel.uplinks, 0, 48, 1, v => this.set("uplinks", Math.round(v)), 0)))
             }
-            out.push(h("label", {}, tr("property.fillColor") + (mixed(dev.color) ? tr("value.mixedSuffix") : "")),
-                     colorPicker(mixed(dev.color) ? "" : dev.color, DEVICE_COLORS, c => this.setFor("device", "color", c)))
-            out.push(h("div", { className: "sg-grid2" },
-                h("label", {}, tr("property.width") + (mixed(dev.w) ? tr("value.mixedSuffix") : "")), h("label", {}, tr("property.height") + (mixed(dev.h) ? tr("value.mixedSuffix") : "")),
-                number(dev.w, 40, 2000, 10, v => this.setFor("device", "w", v), 120),
-                number(dev.h, 30, 2000, 10, v => this.setFor("device", "h", v), 60)))
+            out.push(row(tr("property.fillColor") + (mixed(dev.color) ? tr("value.mixedSuffix") : ""),
+                         colorPicker(mixed(dev.color) ? "" : dev.color, DEVICE_COLORS, c => this.setFor("device", "color", c))),
+                     row(tr("property.width") + (mixed(dev.w) ? tr("value.mixedSuffix") : ""), number(dev.w, 40, 2000, 10, v => this.setFor("device", "w", v), 120)),
+                     row(tr("property.height") + (mixed(dev.h) ? tr("value.mixedSuffix") : ""), number(dev.h, 30, 2000, 10, v => this.setFor("device", "h", v), 60)))
         }
         if (type === "device" || type === "port") {
             out.push(h("label", {}, type === "device" ? tr("property.addPortCount", { count: sel.ports }) : tr("property.addPort")),
