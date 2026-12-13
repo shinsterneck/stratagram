@@ -108,6 +108,11 @@
   </keywords>
 
   <releases>
+    <release version="1.3.0" date="2026-12-13">
+      <description>
+        <p>Simplified Chinese, for the interface and the generated text. A new hierarchy layout that keeps lines straight and puts locations side by side. The toolbar scrolls in narrow windows. A device's layer name can be dragged anywhere.</p>
+      </description>
+    </release>
     <release version="1.2.1" date="2026-11-21">
       <description>
         <p>A selected line's end can be pulled off a joint, where other lines meet, or dropped onto one.</p>

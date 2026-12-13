@@ -8,7 +8,7 @@ and cables and edited in the browser on the site's Diagram tab."""
 from django.utils.translation import gettext_lazy as _
 from netbox.plugins import PluginConfig
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 
 class StratagramConfig(PluginConfig):
