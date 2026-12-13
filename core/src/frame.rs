@@ -99,7 +99,7 @@ pub fn of_in(doc: &Diagram, file: &str, lang: crate::i18n::Language) -> Option<F
 }
 
 /// Rough width of `text` at `size` (for sizing the frame to fit its texts).
-fn text_w(text: &str, size: f64, bold: bool) -> f64 {
+pub(crate) fn text_w(text: &str, size: f64, bold: bool) -> f64 {
     let latin = if bold { 0.62 } else { 0.56 };
     text.chars().map(|ch| size * if is_wide(ch) { 1.0 } else { latin }).sum()
 }

@@ -516,7 +516,18 @@ Pane {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Label { text: root.translate("property.name") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: root.translate("property.name"); Layout.fillWidth: true }
+                        Button {
+                            visible: root.type === "device" && root.sel.badge_placed === true
+                            text: root.translate("link.autoPosition")
+                            onClicked: root.set("badge_at", "auto")
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 500
+                            ToolTip.text: root.translate("layer.tagAutoHint")
+                        }
+                    }
                     TextField {
                         id: deviceName
                         Layout.fillWidth: true

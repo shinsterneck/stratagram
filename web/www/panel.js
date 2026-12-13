@@ -247,7 +247,11 @@ export class Panel {
 
         // device
         if (multi && dev) out.push(h("h3", {}, plural(sel.devices, "Device", "Devices")))
-        if (type === "device") out.push(h("label", {}, tr("property.name")), text(sel.name, v => this.set("name", v)))
+        if (type === "device") out.push(h("div", { className: "sg-inline" },
+                                          h("label", {}, tr("property.name")),
+                                          sel.badge_placed ? h("button", { title: tr("layer.tagAutoHint"),
+                                                                           onclick: () => this.set("badge_at", "auto") }, tr("link.autoPosition")) : null),
+                                        text(sel.name, v => this.set("name", v)))
         if (multi && dev) {
             const pattern = h("input", { type: "text", placeholder: tr("property.renameExample") })
             const rename = () => { if (pattern.value.trim() !== "") { this.set("name_pattern", pattern.value); pattern.value = "" } }

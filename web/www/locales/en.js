@@ -330,6 +330,7 @@ export default {
     "layer.parentHidden": "Hidden with the layer it is under",
     "layer.portVisibilityHint": "Hide the layer to hide the port and its name (its lines stay)",
     "layer.removeHint": "Remove the active layer and everything on it (and the layers under it)",
+    "layer.tagAutoHint": "Put the layer name back in the lower right corner",
     "layer.showTagHint": "Click to show the layer name on its devices",
     "layer.shownHint": "Shown (click to hide)",
     "layer.shownTagHint": "Layer name shown on its devices (click to hide)",

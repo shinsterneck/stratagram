@@ -225,11 +225,12 @@ fn device(out: &mut String, ctx: &Ctx, d: &Device, lang: crate::i18n::Language) 
         let _ = writeln!(
             out,
             r##"        <mxCell id="{id}layer" value="{name}" style="text;html=1;align=right;verticalAlign=bottom;fontSize={fs9:.1};fontColor={font};textOpacity=55;spacingRight=4;spacingBottom=2;resizable=0;movable=0;pointerEvents=0;" vertex="1" connectable="0" parent="{id}">
-          <mxGeometry width="{w:.1}" height="{h:.1}" as="geometry"/>
+          <mxGeometry{at} width="{w:.1}" height="{h:.1}" as="geometry"/>
         </mxCell>"##,
             id = dev_id(d.id),
             name = esc(&html_text(name)),
             fs9 = 9.0 * d.scale,
+            at = d.badge_at.map_or(String::new(), |(x, y)| format!(r#" x="{:.1}" y="{:.1}""#, x - d.w + 4.0, y - d.h + 2.0)),
             w = d.w,
             h = d.h,
         );

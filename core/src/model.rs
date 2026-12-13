@@ -375,6 +375,8 @@ pub struct Device {
     /// switch's ports (none: drawn as a box).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel: Option<PatchPanel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_at: Option<(f64, f64)>,
 }
 
 /// The sockets on the front of a patch panel or a switch.
@@ -443,6 +445,13 @@ impl Connector {
 }
 
 impl Device {
+    pub fn badge_anchor(&self) -> Pt {
+        match self.badge_at {
+            Some((x, y)) => Pt::new(self.x + x, self.y + y),
+            None => Pt::new(self.x + self.w - 4.0 * self.scale, self.y + self.h - 3.0 * self.scale),
+        }
+    }
+
     pub fn is_patch_panel(&self) -> bool {
         self.kind.trim().eq_ignore_ascii_case("patch panel")
     }
@@ -1577,6 +1586,7 @@ impl Diagram {
             scale: 1.0,
             source: String::new(),
             panel: None,
+            badge_at: None,
         });
         id
     }

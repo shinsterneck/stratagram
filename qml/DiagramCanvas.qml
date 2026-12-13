@@ -522,7 +522,8 @@ Item {
             ctx.globalAlpha = base * 0.55
             ctx.textAlign = "right"
             ctx.textBaseline = "bottom"
-            ctx.fillText(d.badge, d.x + d.w - 4 * k, d.y + d.h - 3 * k)
+            ctx.fillText(d.badge, d.bdx == null ? d.x + d.w - 4 * k : d.x + d.bdx / d.s,
+                         d.bdy == null ? d.y + d.h - 3 * k : d.y + d.bdy / d.s)
             ctx.globalAlpha = base
         }
 

@@ -330,6 +330,7 @@ export default {
     "layer.parentHidden": "随父图层隐藏",
     "layer.portVisibilityHint": "隐藏图层将隐藏端口及其名称，连线仍可见",
     "layer.removeHint": "移除当前图层、子图层及其中的所有对象",
+    "layer.tagAutoHint": "将图层名称放回右下角",
     "layer.showTagHint": "点击在设备上显示图层名",
     "layer.shownHint": "已显示（点击隐藏）",
     "layer.shownTagHint": "设备上已显示图层名（点击隐藏）",

@@ -104,7 +104,7 @@ fn export_in(doc: &Diagram, file: &str, lang: crate::i18n::Language) -> String {
             // scaled down around their corner, like on screen.
             Item::Device(i) => {
                 let d = &doc.devices[i];
-                let local = Device { w: d.w / d.scale, h: d.h / d.scale, scale: 1.0, ..d.clone() };
+                let local = Device { w: d.w / d.scale, h: d.h / d.scale, scale: 1.0, badge_at: d.badge_at.map(|(x, y)| (x / d.scale, y / d.scale)), ..d.clone() };
                 scaled(&mut s, Pt::new(d.x, d.y), d.scale, |s| device(s, doc, &local, &dirs, lang));
             }
             Item::Note(i) => {
@@ -480,8 +480,8 @@ fn device(s: &mut String, doc: &Diagram, d: &Device, dirs: &HashMap<Id, Vec<Pt>>
         let _ = writeln!(
             s,
             r##"<text x="{:.1}" y="{:.1}" font-size="9" text-anchor="end" fill="{text}" fill-opacity="0.55">{}</text>"##,
-            d.x + d.w - 4.0,
-            d.y + d.h - 4.0,
+            d.x + d.badge_at.map_or(d.w - 4.0, |b| b.0),
+            d.y + d.badge_at.map_or(d.h - 4.0, |b| b.1),
             esc(name)
         );
     }

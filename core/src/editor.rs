@@ -251,6 +251,7 @@ pub enum Hit {
     Link(Id),
     /// The label box on a line.
     Label(Id),
+    Badge(Id),
     /// A line drawn end to end in place of cables through hidden devices:
     /// the first of those cables.
     Through(Id),
@@ -294,6 +295,7 @@ enum Drag {
     /// Ctrl, into line with other items). `click_toggle`: a Ctrl+press,
     /// toggling the line in the selection if released unmoved.
     MoveLabel { id: Id, click_toggle: bool },
+    MoveBadge { id: Id, grab: (f64, f64) },
     LinkEnd { link: Id, to_end: bool },
 }
 
@@ -825,6 +827,20 @@ impl Editor {
         hits.last().map(|l| l.id)
     }
 
+    fn badge_at(&self, p: Pt) -> Option<Id> {
+        let doc = &self.doc;
+        doc.devices.iter().rev().filter(|d| self.reachable(d.id)).find(|d| {
+            let Some(name) = doc.layer_badge_in(d, self.language) else { return false };
+            let alone = matches!(&self.selection, Selection::Items(ids) if ids[..] == [d.id]);
+            if !alone && (d.badge_at.is_none() || d.rect().inflate(self.tol()).contains(p)) {
+                return false;
+            }
+            let a = d.badge_anchor();
+            let (w, h) = (crate::frame::text_w(name, 9.0 * d.scale, false), 11.0 * d.scale);
+            Rect { x: a.x - w, y: a.y - h, w, h }.inflate(2.0 * d.scale).contains(p)
+        }).map(|d| d.id)
+    }
+
     fn selected_resizable(&self) -> Option<(Id, Rect, f64)> {
         let Selection::Items(ids) = &self.selection else { return None };
         let [id] = ids[..] else { return None };
@@ -873,6 +889,9 @@ impl Editor {
         // Line labels sit on top of their lines.
         if let Some(id) = self.label_at(p) {
             return Hit::Label(id);
+        }
+        if let Some(id) = self.badge_at(p) {
+            return Hit::Badge(id);
         }
         for it in order {
             match it {
@@ -944,7 +963,7 @@ impl Editor {
         match hit {
             Hit::Resize(_) => cursor::SIZE_FDIAG,
             Hit::Port(_) | Hit::Edge { .. } | Hit::Socket { .. } => cursor::CROSS,
-            Hit::Device(_) | Hit::Note(_) | Hit::Point(_) => cursor::SIZE_ALL,
+            Hit::Device(_) | Hit::Badge(_) | Hit::Note(_) | Hit::Point(_) => cursor::SIZE_ALL,
             Hit::Link(_) | Hit::Through(_) => cursor::POINTING_HAND,
             Hit::Label(_) => cursor::SIZE_ALL,
             Hit::Empty => cursor::ARROW,
@@ -1001,7 +1020,11 @@ impl Editor {
                 self.selection = Selection::Items(vec![id]);
                 Drag::NewLink { src: LinkSource::Port(Endpoint::point(id)), cursor: p }
             }
-            Hit::Device(id) | Hit::Note(id) | Hit::Point(id) => {
+            Hit::Badge(id) if !shift && !ctrl && matches!(&self.selection, Selection::Items(ids) if ids[..] == [id]) => {
+                let a = self.doc.device(id).map_or(p, |d| d.badge_anchor());
+                Drag::MoveBadge { id, grab: (a.x - p.x, a.y - p.y) }
+            }
+            Hit::Device(id) | Hit::Badge(id) | Hit::Note(id) | Hit::Point(id) => {
                 if shift {
                     self.toggle_item(id);
                     Drag::None
@@ -1203,6 +1226,12 @@ impl Editor {
                 self.relink = Some(link);
                 self.selection = Selection::Items(vec![q]);
                 self.drag = Drag::MoveItems { start: p, origins: vec![(q, p)], click_toggle: None };
+            }
+            Drag::MoveBadge { id, grab } => {
+                let (id, (gx, gy)) = (*id, *grab);
+                if let Some(d) = self.doc.device_mut(id) {
+                    d.badge_at = Some((p.x + gx - d.x, p.y + gy - d.y));
+                }
             }
             Drag::MoveLabel { id, click_toggle } => {
                 // Along the line only: the nearest point of the line to the
@@ -1915,7 +1944,7 @@ impl Editor {
             Hit::Port(ep) => Target::Port(ep),
             Hit::Edge { device, side, t } => Target::NewPort { device, side, t },
             Hit::Socket { device, socket } => Target::Socket { device, socket },
-            Hit::Device(id) | Hit::Resize(id) => {
+            Hit::Device(id) | Hit::Badge(id) | Hit::Resize(id) => {
                 let from = self.source_pos(src)?.0;
                 let (side, t) = facing_spot(self.doc.device(id)?, from);
                 Target::NewPort { device: id, side, t }
@@ -2110,7 +2139,7 @@ impl Editor {
                 }
             }
             Hit::Port(ep) => EditTarget::PortName(ep),
-            Hit::Device(id) | Hit::Resize(id) => EditTarget::DeviceName(id),
+            Hit::Device(id) | Hit::Badge(id) | Hit::Resize(id) => EditTarget::DeviceName(id),
             Hit::Note(id) => EditTarget::NoteText(id),
             Hit::Link(id) | Hit::Label(id) => EditTarget::LinkLabel(id),
             Hit::Point(id) => EditTarget::PointLabel(id),
@@ -2789,7 +2818,7 @@ impl Editor {
 
     pub fn context_select(&mut self, p: Pt) -> bool {
         let id = match self.hit_test(p) {
-            Hit::Device(id) | Hit::Note(id) | Hit::Point(id) | Hit::Link(id) | Hit::Label(id) | Hit::Through(id) | Hit::Resize(id) => id,
+            Hit::Device(id) | Hit::Badge(id) | Hit::Note(id) | Hit::Point(id) | Hit::Link(id) | Hit::Label(id) | Hit::Through(id) | Hit::Resize(id) => id,
             Hit::Port(ep) => ep.device,
             Hit::Edge { device, .. } | Hit::Socket { device, .. } => device,
             Hit::Empty => return false,
@@ -4922,6 +4951,7 @@ impl Editor {
                     "editing": self.editing == Some(EditTarget::DeviceName(d.id)),
                     "ports": ports,
                     "badge": doc.layer_badge_in(d, self.language).unwrap_or(""),
+                    "bdx": d.badge_at.map(|b| b.0), "bdy": d.badge_at.map(|b| b.1),
                     "container": container,
                     "s": d.scale,
                     "a": alpha(d.scale),
@@ -5143,6 +5173,7 @@ impl Editor {
                     "uplinks": d.front().map_or(0, |f| f.panel.uplinks),
                     // Whether it can show its ports (switch, router, firewall, server).
                     "takes_ports": crate::shape::takes_ports(&d.kind),
+                    "badge_placed": d.badge_at.is_some(),
                 }),
                 (None, Some(n)) => json!({
                     "type": "note", "id": n.id, "text": n.text, "size": n.size, "color": n.color, "bold": n.bold,
@@ -5413,6 +5444,7 @@ fn number_name(pattern: &str, n: usize) -> String {
 fn set_device_prop(d: &mut Device, key: &str, value: &str) -> Option<bool> {
     match key {
         "name" => d.name = value.into(),
+        "badge_at" if value == "auto" => d.badge_at = None,
         "kind" => {
             // Recolor only if the device still has its kind's default color.
             let old_default = kind_color(&d.kind);
@@ -6644,6 +6676,29 @@ mod tests {
         assert_eq!(of(outer), Rect { x: 10.0, y: 40.0, w: 480.0, h: 120.0 });
         e.set_layer_visible(deeper, false);
         assert!(e.doc.layer_backgrounds().is_empty());
+    }
+
+    #[test]
+    fn a_selected_device_s_layer_name_moves_freely() {
+        let (mut e, a, _) = two_devices();
+        let layer = e.doc.device(a).unwrap().layer;
+        e.set_layer_show_name(layer, true);
+        let tag = Pt::new(150.0, 122.0);
+        assert_eq!(e.hit_test(tag), Hit::Device(a), "only a selected device's");
+        e.selection = Selection::Items(vec![a]);
+        assert_eq!(e.hit_test(tag), Hit::Badge(a));
+        let undo = e.undo.len();
+        drag(&mut e, tag, Pt::new(130.0, 222.0));
+        assert_eq!(e.doc.device(a).unwrap().badge_at, Some((96.0, 157.0)));
+        assert_eq!((e.doc.device(a).unwrap().x, e.undo.len()), (40.0, undo + 1));
+        assert!(crate::svg::export(&e.doc, "").contains(r#"x="136.0" y="227.0""#));
+        e.selection = Selection::None;
+        assert_eq!(e.hit_test(Pt::new(130.0, 222.0)), Hit::Badge(a), "outside the device");
+        drag(&mut e, Pt::new(100.0, 100.0), Pt::new(140.0, 100.0));
+        assert_eq!(e.doc.device(a).unwrap().badge_anchor(), Pt::new(176.0, 227.0), "it moves along");
+        e.selection = Selection::Items(vec![a]);
+        e.set_prop("badge_at", "auto");
+        assert_eq!(e.doc.device(a).unwrap().badge_at, None);
     }
 
     #[test]
