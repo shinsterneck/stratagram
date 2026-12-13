@@ -427,7 +427,9 @@ export class App {
                      classList: { add() {}, remove() {} }, contains: () => false }
         const m = h("div", { className: "sg-popup sg-menu sg-context" })
         const act = (f) => () => { this.closePopup(); this.run(f); this.view.focus() }
-        const item = (label, key, f, on) => h("button", { onclick: f }, h("span", {}, (on ? "✓ " : "") + label), h("span", { className: "sg-key" }, key))
+        const item = (label, key, f, on, icon) => h("button", { onclick: f },
+            h("span", { className: "sg-menu-label" }, icon !== undefined ? h("img", { className: "sg-kind-icon", src: Stratagram.kindIcon(icon), alt: "" }) : null, (on ? "✓ " : "") + label),
+            h("span", { className: "sg-key" }, key))
         const fit = () => {
             const app = this.el.getBoundingClientRect()
             m.style.maxHeight = (app.height - 8) + "px"
@@ -439,9 +441,9 @@ export class App {
         const show = (items) => { m.replaceChildren(...items); m.scrollTop = 0; if (m.isConnected) fit() }
         const back = () => item(tr("menu.back"), "", () => show(main()))
         const types = () => [back(), h("hr"),
-            item(tr("menu.plainDevice"), "", act(() => this.ctl.setProp("device:kind", "")), kind === ""),
+            item(tr("menu.plainDevice"), "", act(() => this.ctl.setProp("device:kind", "")), kind === "", ""),
             ...KIND_GROUPS.flatMap(([group, kinds]) => [h("div", { className: "sg-menu-head" }, tr(group)),
-                ...kinds.map(k => item(tr("device." + k.replace(/ /g, "_")), "", act(() => this.ctl.setProp("device:kind", k)), k === kind))])]
+                ...kinds.map(k => item(tr("device." + k.replace(/ /g, "_")), "", act(() => this.ctl.setProp("device:kind", k)), k === kind, k))])]
         const moves = () => [back(), h("hr"),
             ...layers.map(l => item("\u00a0\u00a0".repeat(l.depth) + l.name + (l.shown ? "" : tr("value.hiddenSuffix")) + (l.held ? tr("value.lockedSuffix") : ""), "",
                 act(() => this.ctl.setProp("layer", String(l.id))), l.id === sel.layer))]

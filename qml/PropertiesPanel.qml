@@ -554,6 +554,16 @@ Pane {
                         onCurrentChanged: syncKind()
                         onModelChanged: Qt.callLater(syncKind)
                         Component.onCompleted: syncKind()
+                        leftPadding: kindIcon.visible ? 48 : 8
+                        Image {
+                            id: kindIcon
+                            visible: root.dev !== null && !root.mixed(root.dev.kind)
+                            x: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 33; height: 22
+                            sourceSize: Qt.size(66, 44)
+                            source: visible ? root.ctl.kindIcon(kindBox.current) : ""
+                        }
                         onActivated: (i) => {
                             if (root.kindItems[i].header) { syncKind(); return }
                             root.setFor("device", "kind", root.kindItems[i].key)
@@ -569,13 +579,26 @@ Pane {
                             width: ListView.view ? ListView.view.width : kindBox.width
                             enabled: !modelData.header
                             highlighted: kindBox.highlightedIndex === index
-                            leftPadding: modelData.header ? 8 : 22
-                            contentItem: Label {
-                                text: modelData.header ? modelData.name.toUpperCase() : modelData.name
-                                font.bold: modelData.header || (modelData.key === kindBox.current && kindBox.current !== "")
-                                font.pixelSize: modelData.header ? 10 : 13
-                                font.italic: !modelData.header && modelData.key === ""
-                                color: modelData.header ? root.tc.muted2 : root.tc.text
+                            leftPadding: 8
+                            topPadding: modelData.header ? 8 : 2
+                            bottomPadding: modelData.header ? 2 : 2
+                            contentItem: RowLayout {
+                                spacing: 8
+                                Image {
+                                    visible: !modelData.header
+                                    Layout.preferredWidth: 36; Layout.preferredHeight: 24
+                                    sourceSize: Qt.size(72, 48)
+                                    source: modelData.header ? "" : root.ctl.kindIcon(modelData.key)
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.header ? modelData.name.toUpperCase() : modelData.name
+                                    font.bold: modelData.header || (modelData.key === kindBox.current && kindBox.current !== "")
+                                    font.pixelSize: modelData.header ? 10 : 13
+                                    font.italic: !modelData.header && modelData.key === ""
+                                    color: modelData.header ? root.tc.muted2 : root.tc.text
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
                     }

@@ -559,9 +559,74 @@ fn note(s: &mut String, n: &Note) {
     s.push_str("</g>\n");
 }
 
+pub fn kind_icon(kind: &str) -> String {
+    let kind = crate::editor::known_kind(kind).unwrap_or(kind.trim());
+    let fill = crate::editor::kind_color(kind).unwrap_or(crate::editor::KINDS[0].1);
+    let stroke = geom::darken(fill, 0.45);
+    let shape = crate::shape::icon_shape(kind, 64.0, 40.0);
+    let mut s = String::from(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 70 46" width="42" height="28">"##);
+    let _ = write!(s, r##"<path d="{}" fill="{fill}" stroke="{stroke}" stroke-width="2"/>"##, shape.outline);
+    if !shape.detail.is_empty() {
+        let _ = write!(s, r##"<path d="{}" fill="none" stroke="{stroke}" stroke-width="1.2" stroke-opacity="0.35"/>"##, shape.detail);
+    }
+    if !shape.mark.is_empty() {
+        let _ = write!(
+            s,
+            r##"<path d="{}" fill="none" stroke="{stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"##,
+            shape.mark
+        );
+    }
+    if !shape.solid.is_empty() {
+        let _ = write!(s, r##"<path d="{}" fill="{stroke}" stroke="{stroke}" stroke-width="1" stroke-linejoin="round"/>"##, shape.solid);
+    }
+    if let Some(t) = &shape.tile {
+        let _ = write!(
+            s,
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}" fill="{}"/>"##,
+            t.x,
+            t.y,
+            t.size,
+            t.size,
+            t.size * 0.22,
+            t.bg
+        );
+    }
+    s.push_str("</svg>");
+    s
+}
+
+pub fn kind_icon_url(kind: &str) -> String {
+    let mut url = String::from("data:image/svg+xml,");
+    for b in kind_icon(kind).bytes() {
+        if b.is_ascii_alphanumeric() || b" -_.!~*'()/=:,;".contains(&b) {
+            url.push(b as char);
+        } else {
+            let _ = write!(url, "%{b:02X}");
+        }
+    }
+    url
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kind_icons_draw_each_stencil() {
+        let plain = kind_icon("");
+        assert!(plain.starts_with("<svg") && plain.ends_with("</svg>"));
+        assert!(plain.contains(crate::editor::KINDS[0].1));
+        let firewall = kind_icon("firewall");
+        assert_ne!(firewall, plain);
+        assert!(firewall.contains(crate::editor::kind_color("firewall").unwrap()));
+        assert_eq!(kind_icon("Firewall"), firewall);
+        for (kind, _) in crate::editor::KINDS {
+            assert!(kind_icon(kind).contains("<path"), "{kind}");
+        }
+        let url = kind_icon_url("router");
+        assert!(url.starts_with("data:image/svg+xml,%3Csvg"));
+        assert!(!url.contains('#') && !url.contains('<') && !url.contains('"'));
+    }
 
     #[test]
     fn exports_escaped_svg() {

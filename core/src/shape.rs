@@ -700,6 +700,20 @@ pub fn device_shape(kind: &str, name: &str, r: &Rect, container: bool, panel: Op
     s
 }
 
+pub fn icon_shape(kind: &str, w: f64, h: f64) -> Shape {
+    let kind = kind.trim().to_lowercase();
+    let mut s = device_shape(&kind, "", &Rect { x: 0.0, y: 0.0, w, h }, false, None);
+    let (mut m, mut f) = (Path::new(), Path::new());
+    let (c, r) = ((w / 2.0, h / 2.0), h * 0.3);
+    draw_symbol(&kind, &mut m, &mut f, c, r);
+    s.mark.push_str(&m.done());
+    s.solid.push_str(&f.done());
+    if let Some(t) = Tile::new(&kind, c, r) {
+        s.tile = Some(t);
+    }
+    s
+}
+
 /// An arrow from `a` to `b` with a filled head of length `head`.
 fn arrow(m: &mut Path, f: &mut Path, a: (f64, f64), b: (f64, f64), head: f64) {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);

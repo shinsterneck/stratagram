@@ -41,6 +41,11 @@ impl Stratagram {
         env!("CARGO_PKG_VERSION").into()
     }
 
+    #[wasm_bindgen(js_name = kindIcon)]
+    pub fn kind_icon(kind: &str) -> String {
+        stratagram_core::svg::kind_icon_url(kind)
+    }
+
     // output
 
     pub fn scene(&self) -> String {

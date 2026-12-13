@@ -247,6 +247,10 @@ ApplicationWindow {
                     enabled: !modelData.header
                     checkable: !modelData.header
                     checked: !modelData.header && modelData.key === contextMenu.kind
+                    icon.source: modelData.header ? "" : ctl.kindIcon(modelData.key)
+                    icon.color: "transparent"
+                    icon.width: 42
+                    icon.height: 28
                     onTriggered: ctl.setProp("device:kind", modelData.key)
                 }
                 onObjectAdded: (i, o) => typeMenu.insertItem(i, o)

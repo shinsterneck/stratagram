@@ -6,6 +6,7 @@
 // list pinned underneath (a port of qml/PropertiesPanel.qml).
 
 import { composing } from "./keyboard.js"
+import { Stratagram } from "./pkg/stratagram_web.js"
 import { tr } from "./i18n.js"
 
 // Device types by category, as in the desktop app. "" is a plain device.
@@ -134,7 +135,46 @@ function checkbox(label, checked, onToggle, extra = {}) {
     return h("label", Object.assign({ className: "sg-check" }, extra), c, label)
 }
 
-// Swatches plus a hex field.
+function dropdown(button, list, wrap) {
+    const outside = (e) => { if (!wrap.contains(e.target)) close() }
+    const moved = (e) => { if (!list.contains(e.target)) close() }
+    const items = () => [...list.querySelectorAll("button")]
+    function open() {
+        const r = button.getBoundingClientRect()
+        list.hidden = false
+        button.classList.add("sg-on")
+        list.style.width = r.width + "px"
+        list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - list.offsetWidth - 8)) + "px"
+        const below = window.innerHeight - r.bottom - 8
+        if (below < list.offsetHeight && r.top > below) { list.style.top = ""; list.style.bottom = (window.innerHeight - r.top + 2) + "px" }
+        else { list.style.bottom = ""; list.style.top = (r.bottom + 2) + "px" }
+        const on = list.querySelector(".sg-on")
+        if (on) on.scrollIntoView({ block: "nearest" })
+        document.addEventListener("pointerdown", outside, true)
+        document.addEventListener("scroll", moved, true)
+    }
+    function close() {
+        list.hidden = true
+        button.classList.remove("sg-on")
+        document.removeEventListener("pointerdown", outside, true)
+        document.removeEventListener("scroll", moved, true)
+    }
+    button.addEventListener("click", () => list.hidden ? open() : close())
+    wrap.addEventListener("keydown", (e) => {
+        if (composing(e) || list.hidden) return
+        if (e.key === "Escape") { e.stopPropagation(); close(); button.focus() }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault()
+            const all = items(), at = all.indexOf(document.activeElement)
+            const next = at < 0 ? all.findIndex(b => b.classList.contains("sg-on")) : at + (e.key === "ArrowDown" ? 1 : -1)
+            const b = all[Math.max(0, Math.min(all.length - 1, next < 0 ? 0 : next))]
+            b.focus()
+            b.scrollIntoView({ block: "nearest" })
+        }
+    })
+    return close
+}
+
 function ink(c) {
     let x = (c || "").replace("#", "")
     if (x.length === 3) x = x.split("").map(d => d + d).join("")
@@ -153,31 +193,28 @@ function colorPicker(value, swatches, onPick) {
                                         style: { background: c, color: ink(c) }, onclick: () => { close(); onPick(c) } }, c)),
         h("button", { type: "button", className: "sg-colorcustom",
                       onclick: () => { close(); if (custom.showPicker) custom.showPicker(); else custom.click() } }, tr("property.customColor")))
-    const button = h("button", { type: "button", className: "sg-colorbutton", style: { background: value || "", color: ink(value) },
-                                 onclick: () => list.hidden ? open() : close() },
+    const button = h("button", { type: "button", className: "sg-colorbutton", style: { background: value || "", color: ink(value) } },
         h("span", { className: "sg-grow" }, value || "\u2014"), h("span", {}, "\u25be"))
     const wrap = h("div", { className: "sg-colors" }, button, list, custom)
-    const outside = (e) => { if (!wrap.contains(e.target)) close() }
-    const moved = (e) => { if (!list.contains(e.target)) close() }
-    function open() {
-        const r = button.getBoundingClientRect()
-        list.hidden = false
-        button.classList.add("sg-on")
-        const below = window.innerHeight - r.bottom - 8
-        list.style.left = r.left + "px"
-        list.style.width = r.width + "px"
-        if (below < list.offsetHeight && r.top > below) { list.style.top = ""; list.style.bottom = (window.innerHeight - r.top + 2) + "px" }
-        else { list.style.bottom = ""; list.style.top = (r.bottom + 2) + "px" }
-        document.addEventListener("pointerdown", outside, true)
-        document.addEventListener("scroll", moved, true)
-    }
-    function close() {
-        list.hidden = true
-        button.classList.remove("sg-on")
-        document.removeEventListener("pointerdown", outside, true)
-        document.removeEventListener("scroll", moved, true)
-    }
-    wrap.addEventListener("keydown", (e) => { if (!composing(e) && e.key === "Escape" && !list.hidden) { e.stopPropagation(); close(); button.focus() } })
+    const close = dropdown(button, list, wrap)
+    return wrap
+}
+
+function kindPicker(kind, onPick) {
+    const known = KIND_GROUPS.some(([, kinds]) => kinds.includes(kind))
+    const name = (k) => k === "" ? tr("property.none") : known || k !== kind ? tr("device." + k.replace(/ /g, "_")) : k
+    const icon = (k) => h("img", { className: "sg-kind-icon", src: Stratagram.kindIcon(k), alt: "" })
+    const choice = (k) => h("button", { type: "button", className: "sg-kinditem" + (k === kind ? " sg-on" : ""), onclick: () => { close(); onPick(k) } },
+        icon(k), h("span", {}, name(k)))
+    const list = h("div", { className: "sg-colorlist sg-kindlist", hidden: true },
+        choice(""),
+        kind && !known ? choice(kind) : null,
+        KIND_GROUPS.flatMap(([group, kinds]) => [h("div", { className: "sg-menu-head" }, tr(group)), ...kinds.map(choice)]),
+        h("button", { type: "button", className: "sg-colorcustom", onclick: () => { close(); onPick("\u0000other") } }, tr("property.other")))
+    const button = h("button", { type: "button", className: "sg-kindbutton" },
+        kind === null ? null : icon(kind), h("span", { className: "sg-grow" }, kind === null ? tr("value.mixedOption") : name(kind)), h("span", {}, "\u25be"))
+    const wrap = h("div", { className: "sg-colors" }, button, list)
+    const close = dropdown(button, list, wrap)
     return wrap
 }
 
@@ -297,12 +334,8 @@ export class Panel {
         }
         if (dev) {
             const kind = mixed(dev.kind) ? null : dev.kind
-            const known = KIND_GROUPS.some(([, list]) => list.includes(kind))
-            const options = [["", tr("property.none")]]
-            if (kind && !known) options.push([kind, kind])
-            options.push(...KIND_GROUPS.map(([g, list]) => [tr(g), list.map(k => [k, tr("device." + k.replace(/ /g, "_"))])]), ["\u0000other", tr("property.other")])
             out.push(row(tr("property.type") + (kind === null ? tr("value.mixedSuffix") : ""),
-                         select(options, kind, (v) => {
+                         kindPicker(kind, (v) => {
                              if (v === "\u0000other") {
                                  const typed = prompt(tr("property.deviceType"), kind || "")
                                  if (typed !== null) this.setFor("device", "kind", typed.trim())

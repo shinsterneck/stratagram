@@ -195,6 +195,8 @@ pub mod qobject {
         #[qinvokable]
         fn version(self: &DiagramController) -> QString;
         #[qinvokable]
+        fn kind_icon(self: &DiagramController, kind: &QString) -> QString;
+        #[qinvokable]
         fn config_path(self: &DiagramController) -> QString;
     }
 }
@@ -804,6 +806,10 @@ impl qobject::DiagramController {
 
     pub fn version(&self) -> QString {
         QString::from(env!("CARGO_PKG_VERSION"))
+    }
+
+    pub fn kind_icon(&self, kind: &QString) -> QString {
+        QString::from(&crate::svg::kind_icon_url(&kind.to_string()))
     }
 
     pub fn file_base_name(&self) -> QString {
