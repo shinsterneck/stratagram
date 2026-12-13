@@ -88,7 +88,8 @@ kbd { font-size: 0.82em; padding: 0.1em 0.45em; border-radius: 5px; border: 1px 
     white-space: nowrap;
 }
 .tabs a:hover { color: var(--text); text-decoration: none; }
-.tabs a.on { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
+body:not(:has(#netbox:target, #netbox :target)) .tabs a[href="#app"],
+body:has(#netbox:target, #netbox :target) .tabs a[href="#netbox"] { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
 .top .links { display: flex; gap: 18px; font-size: 14px; margin-left: auto; }
 .top .links a { color: var(--muted); }
 .top .links a:hover { color: var(--text); }
@@ -216,10 +217,17 @@ h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -0.01em; }
 .stack figure { margin: 0; }
 figure.shot figcaption { margin: 0; padding: 8px 10px; font: 12px var(--mono); color: var(--faint); text-align: center; background: var(--panel); border-top: 1px solid var(--line); }
 .themes .switch { display: flex; justify-content: center; gap: 4px; width: max-content; margin: 0 auto 14px; padding: 4px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-soft); }
-.themes .switch button { font: 600 13px var(--sans, inherit); padding: 6px 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
-.themes .switch button:hover { color: var(--text); }
-.themes .switch button.on { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
-.themes .shot { background: #0b1220; }
+.themes input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.themes .switch label { font: 600 13px var(--sans, inherit); padding: 6px 16px; border-radius: 999px; color: var(--muted); cursor: pointer; }
+.themes .switch label:hover { color: var(--text); }
+#shot-light:focus-visible ~ .switch [for="shot-light"],
+#shot-dark:focus-visible ~ .switch [for="shot-dark"],
+#shot-neon:focus-visible ~ .switch [for="shot-neon"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+#shot-light:checked ~ .switch [for="shot-light"],
+#shot-dark:checked ~ .switch [for="shot-dark"],
+#shot-neon:checked ~ .switch [for="shot-neon"] { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
+.themes .shot { display: none; background: #0b1220; }
+#shot-light:checked ~ .light, #shot-dark:checked ~ .dark, #shot-neon:checked ~ .neon { display: block; }
 .tag { display: inline-block; font: 600 11px var(--mono); padding: 3px 8px; border-radius: 6px; margin: 0 4px 6px 0; color: #bfe7ff; background: #0f2440; border: 1px solid #1b3a63; }
 
 /* A terminal. */
@@ -278,9 +286,10 @@ footer { padding: 48px 0 64px; color: var(--faint); font-size: 14px; border-top:
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
 footer .grow { flex: 1; }
 
-/* Tabs: with script, one page at a time; without, both one after the other. */
-.js .page { display: none; }
-.js .page.on { display: block; }
+/* Tabs: one page at a time; where :has() is unknown, both one after the other. */
+.page { scroll-margin-top: 62px; }
+main:has(#netbox:target, #netbox :target) #app,
+main:not(:has(#netbox:target, #netbox :target)) #netbox { display: none; }
 
 /* narrow screens */
 

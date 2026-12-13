@@ -11,7 +11,6 @@
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="canonical" href="https://stratagram.app/">
 <link rel="stylesheet" href="style.css">
-<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 
@@ -19,12 +18,12 @@
   <div class="wrap">
     <a class="brand" href="#"><img src="logo.svg" alt=""><span>Stratagram</span></a>
     <nav class="tabs" aria-label="Sections">
-      <a href="#app" data-page="app">Stratagram</a>
-      <a href="#netbox" data-page="netbox">NetBox plugin</a>
+      <a href="#app">Stratagram</a>
+      <a href="#netbox">NetBox plugin</a>
     </nav>
     <nav class="links">
-      <a href="#app-features" data-page="app">Features</a>
-      <a href="#app-start" data-page="app">Get started</a>
+      <a href="#app-features">Features</a>
+      <a href="#app-start">Get started</a>
       <a href="https://github.com/shinsterneck/stratagram/wiki">Docs</a>
       <a href="https://github.com/shinsterneck/stratagram">Source</a>
     </nav>
@@ -43,9 +42,9 @@
       Standardized stencils and line types do the styling for you, so you think about the topology,
       and everyone on your team reads the result the same way.</p>
     <p class="cta">
-      <a class="btn primary" href="#app-start" data-page="app">Get it</a>
+      <a class="btn primary" href="#app-start">Get it</a>
       <a class="btn" href="editor/#file=../examples/berlin-hq.stratagram">Try it in your browser</a>
-      <a class="btn" href="#netbox" data-page="netbox">NetBox plugin →</a>
+      <a class="btn" href="#netbox">NetBox plugin →</a>
       <a class="btn" href="https://github.com/shinsterneck/stratagram">Source on GitHub</a>
     </p>
     <ul class="facts"><li>Rust + Qt desktop app</li><li>Same editor in the browser</li><li>SVG · PNG · draw.io · CML</li><li>Plain JSON files</li></ul>
@@ -238,12 +237,17 @@
         </ul>
       </div>
       <div class="themes">
-        <div class="switch" role="group" aria-label="Theme">
-          <button type="button" data-shot="light">Light</button>
-          <button type="button" data-shot="dark" class="on">Dark</button>
-          <button type="button" data-shot="neon">Neon</button>
+        <input type="radio" name="theme-shot" id="shot-light">
+        <input type="radio" name="theme-shot" id="shot-dark" checked>
+        <input type="radio" name="theme-shot" id="shot-neon">
+        <div class="switch" role="radiogroup" aria-label="Theme">
+          <label for="shot-light">Light</label>
+          <label for="shot-dark">Dark</label>
+          <label for="shot-neon">Neon</label>
         </div>
-        <figure class="shot"><a href="shots/theme-dark.png"><img src="shots/theme-dark.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Dark theme: deep fills with bright outlines and lines on a dark page"></a></figure>
+        <figure class="shot light"><a href="shots/theme-light.png"><img src="shots/theme-light.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Light theme: light fills, dark lines on white"></a></figure>
+        <figure class="shot dark"><a href="shots/theme-dark.png"><img src="shots/theme-dark.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Dark theme: deep fills with bright outlines and lines on a dark page"></a></figure>
+        <figure class="shot neon"><a href="shots/theme-neon.png"><img src="shots/theme-neon.png" width="1000" height="672" loading="lazy" alt="The Berlin HQ diagram in the Neon theme: near-black fills, glowing outlines and lines"></a></figure>
       </div>
     </article>
 
@@ -291,7 +295,7 @@
         <h3>Right next to the data</h3>
         <p>Every site and location already has its diagram, drawn from what NetBox knows and brought up to date with
           a click. The team finds it where they already look, and each person sees only what they may see.
-          <a href="#netbox" data-page="netbox">More about the plugin →</a></p>
+          <a href="#netbox">More about the plugin →</a></p>
       </article>
     </div>
   </section>
@@ -350,7 +354,7 @@
       changes.</p>
     <p class="cta">
       <a class="btn primary" href="#netbox-start">Install the plugin</a>
-      <a class="btn" href="#app" data-page="app">← The editor</a>
+      <a class="btn" href="#app">← The editor</a>
     </p>
     <ul class="facts"><li>Site and location tabs</li><li>Refresh without moving things</li><li>Saved in NetBox</li><li>Object permissions</li><li>Light and dark, like NetBox</li></ul>
 
@@ -466,47 +470,10 @@ PLUGINS_CONFIG = {
     <a class="brand" href="#"><img src="logo.svg" alt=""><span>Stratagram</span></a>
     <span class="grow">Version 1.3.0 · © 2026 Shin Sterneck · Apache License 2.0</span>
     <a href="https://github.com/shinsterneck/stratagram">GitHub</a>
-    <a href="#app" data-page="app">Editor</a>
-    <a href="#netbox" data-page="netbox">NetBox plugin</a>
+    <a href="#app">Editor</a>
+    <a href="#netbox">NetBox plugin</a>
   </div>
 </footer>
 
-<script>
-// Tabs: the page named in the address (#netbox, or a section in it) is shown.
-const pages = [...document.querySelectorAll(".page")]
-const pageOf = (hash) => {
-    const el = hash && document.getElementById(hash.slice(1))
-    const page = el && (el.classList.contains("page") ? el : el.closest(".page"))
-    return page ? page.id : "app"
-}
-function show(hash) {
-    const id = pageOf(hash)
-    for (const p of pages) p.classList.toggle("on", p.id === id)
-    for (const a of document.querySelectorAll(".tabs a")) a.classList.toggle("on", a.dataset.page === id)
-    const el = hash && document.getElementById(hash.slice(1))
-    if (el && !el.classList.contains("page")) el.scrollIntoView()
-    else window.scrollTo(0, 0)
-}
-window.addEventListener("hashchange", () => show(location.hash))
-show(location.hash)
-
-// The theme picture: one of shots/theme-*.png.
-for (const box of document.querySelectorAll(".themes")) {
-    const img = box.querySelector("img"), link = box.querySelector("a")
-    const alts = {
-        light: "The Berlin HQ diagram in the Light theme: light fills, dark lines on white",
-        dark: "The Berlin HQ diagram in the Dark theme: deep fills with bright outlines and lines on a dark page",
-        neon: "The Berlin HQ diagram in the Neon theme: near-black fills, glowing outlines and lines",
-    }
-    for (const b of box.querySelectorAll("button")) {
-        b.addEventListener("click", () => {
-            const src = `shots/theme-${b.dataset.shot}.png`
-            img.src = link.href = src
-            img.alt = alts[b.dataset.shot]
-            for (const o of box.querySelectorAll("button")) o.classList.toggle("on", o === b)
-        })
-    }
-}
-</script>
 </body>
 </html>
