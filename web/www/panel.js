@@ -162,7 +162,8 @@ export class Panel {
         this.el = h("aside", { className: "sg-panel" })
         this.body = h("div", { className: "sg-panel-body" })
         this.layersEl = h("div", { className: "sg-layers" })
-        this.el.append(this.body, this.layersEl)
+        this.bgEl = h("div", { className: "sg-bgsec" })
+        this.el.append(this.body, this.bgEl, this.layersEl)
         parent.appendChild(this.el)
         this.selJson = ""
         this.layersJson = ""
@@ -170,6 +171,9 @@ export class Panel {
         // A rebuild put off while a field had focus happens when it loses it.
         this.body.addEventListener("focusout", () => setTimeout(() => {
             if (this.pending && !this.body.contains(document.activeElement)) this.render()
+        }))
+        this.bgEl.addEventListener("focusout", () => setTimeout(() => {
+            if (this.bgPending && !this.bgEl.contains(document.activeElement)) { this.bgPending = false; this.renderBackground() }
         }))
         this.layersEl.addEventListener("focusout", () => setTimeout(() => {
             if (this.layersPending) this.renderLayers()
@@ -190,6 +194,8 @@ export class Panel {
             const a = document.activeElement
             if (this.layersEl.contains(a) && a.tagName === "INPUT" && a.type === "text") this.layersPending = true
             else this.renderLayers()
+            if (this.bgEl.contains(a) && a.tagName === "INPUT" && a.type !== "checkbox") this.bgPending = true
+            else this.renderBackground()
         }
         // (The layer list of the selection shows the layers too.)
         if (selJson === this.selJson && !layersChanged) return
@@ -598,14 +604,6 @@ export class Panel {
             vis.addEventListener("change", act(() => ctl.setLayerVisible(l.id, vis.checked)))
             const icon = (cls, title, on, f) => h("button", { className: "sg-icon " + cls + (on ? " sg-on" : ""), title,
                                                                onclick: (e) => { e.stopPropagation(); f() } })
-            const bg = l.background
-            const bgIcon = l.frame ? null : icon("sg-bg", bg ? tr("layer.backgroundHint") : tr("layer.addBackgroundHint"),
-                                                 !!bg, () => this.backgroundPopup(l))
-            if (bgIcon && bg) {
-                bgIcon.style.setProperty("--fill", bg.fill)
-                bgIcon.style.setProperty("--border", bg.border === "none" ? "var(--sg-help)" : bg.border_color)
-                bgIcon.style.setProperty("--radius", bg.rounded ? "3px" : "0")
-            }
             // Sub-layers fold away under their layer.
             const fold = l.children > 0
                 ? h("button", { className: "sg-fold", title: l.expanded ? tr("layer.foldHint") : tr("property.expandLayers", { count: l.children }),
@@ -615,7 +613,6 @@ export class Panel {
             const row = h("div", { className: "sg-layer" + (l.active ? " sg-active" : ""),
                               onclick: () => { if (!l.frame) { ctl.setActiveLayer(l.id); this.app.changed() } } },
                 fold, vis, name,
-                bgIcon,
                 l.frame ? null : icon("sg-tag", l.show_name ? tr("layer.shownTagHint") : tr("layer.showTagHint"),
                                       l.show_name, act(() => ctl.setLayerShowName(l.id, !l.show_name))),
                 l.frame ? null : icon("sg-lock", l.locked ? tr("layer.lockedHint") : tr("layer.lockHint"),
@@ -676,38 +673,26 @@ export class Panel {
         if (keep) this.app.view.focus()
     }
 
-    // Settings of one layer's background, in a popup beside the panel.
-    backgroundPopup(layer) {
+    renderBackground() {
+        const l = (this.layers || []).find(x => x.active && !x.frame)
+        this.bgEl.hidden = !l
+        if (!l) return this.bgEl.replaceChildren()
         const ctl = this.ctl
-        const set = (key, value) => { ctl.setLayerBackground(layer.id, key, String(value)); this.app.changed(); build() }
-        const pop = h("div", { className: "sg-popup sg-bg-popup" })
-        const build = () => {
-            const l = (this.layers || []).find(x => x.id === layer.id) || layer
-            const bg = l.background
-            const kids = [h("h3", {}, tr("property.layerBackground", { name: l.name })),
-                          checkbox(tr("background.enabled"), !!bg, c => set("enabled", c))]
-            if (bg) {
-                kids.push(row(tr("frame.margin"), number(bg.margin, 0, 400, 5, v => set("margin", v), 30)),
-                          row(tr("background.opacity"), number(bg.opacity, 0, 100, 5, v => set("opacity", v), 50)),
-                          row(tr("background.corners"), select([["true", tr("background.rounded")], ["false", tr("background.square")]], String(!!bg.rounded), v => set("rounded", v))))
-                if (bg.rounded) kids.push(row(tr("background.radius"), number(bg.radius, 0, 100, 2, v => set("radius", v), 14)))
-                kids.push(row(tr("background.border"), select(["none", "solid", "dashed", "dotted"].map(s => [s, tr(s === "none" ? "property.none" : "style." + s)]), bg.border, v => set("border", v))))
-                if (bg.border !== "none") kids.push(row(tr("background.borderWidth"), number(Math.round(bg.border_width), 1, 10, 1, v => set("border_width", v), 2)))
-                kids.push(h("label", {}, tr("background.fill")), colorPicker(bg.fill, BG_FILLS, c => set("fill", c)))
-                if (bg.border !== "none") kids.push(h("label", {}, tr("background.borderColor")), colorPicker(bg.border_color, BG_BORDERS, c => set("border_color", c)))
-            }
-            kids.push(h("button", { className: "sg-wide", onclick: () => close() }, tr("background.close")))
-            pop.replaceChildren(...kids)
-        }
-        const close = () => { pop.remove(); document.removeEventListener("pointerdown", outside, true) }
-        const outside = (e) => { if (!pop.contains(e.target)) close() }
-        pop.addEventListener("keydown", (e) => { if (!composing(e) && e.key === "Escape") close() })
-        build()
-        this.app.el.appendChild(pop)
-        const r = this.el.getBoundingClientRect(), app = this.app.el.getBoundingClientRect()
-        pop.style.right = (app.right - r.left + 8) + "px"
-        pop.style.bottom = "40px"
-        setTimeout(() => document.addEventListener("pointerdown", outside, true))
+        const set = (key, value) => { ctl.setLayerBackground(l.id, key, String(value)); this.app.changed() }
+        const bg = l.settings
+        const out = [h("h3", {}, tr("property.layerBackground", { name: l.name })),
+                     checkbox(tr("background.enabled"), !!l.background, c => set("enabled", c)),
+                     row(tr("frame.margin"), number(bg.margin, 0, 400, 5, v => set("margin", v), 30)),
+                     row(tr("background.opacity"), number(bg.opacity, 0, 100, 5, v => set("opacity", v), 50)),
+                     row(tr("background.corners"), select([["true", tr("background.rounded")], ["false", tr("background.square")]], String(!!bg.rounded), v => set("rounded", v)))]
+        if (bg.rounded) out.push(row(tr("background.radius"), number(bg.radius, 0, 100, 2, v => set("radius", v), 14)))
+        out.push(row(tr("background.border"), select(["none", "solid", "dashed", "dotted"].map(s => [s, tr(s === "none" ? "property.none" : "style." + s)]), bg.border, v => set("border", v))))
+        if (bg.border !== "none") out.push(row(tr("background.borderWidth"), number(Math.round(bg.border_width), 1, 10, 1, v => set("border_width", v), 2)))
+        out.push(h("label", {}, tr("background.fill")), colorPicker(bg.fill, BG_FILLS, c => set("fill", c)))
+        if (bg.border !== "none") out.push(h("label", {}, tr("background.borderColor")), colorPicker(bg.border_color, BG_BORDERS, c => set("border_color", c)))
+        const scroll = this.bgEl.scrollTop
+        this.bgEl.replaceChildren(...out)
+        this.bgEl.scrollTop = scroll
     }
 }
 

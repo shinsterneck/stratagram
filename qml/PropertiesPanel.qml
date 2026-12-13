@@ -115,6 +115,11 @@ Pane {
         ["deviceGroup.cloud", ["internet", "cloud", "aws", "aws transit gateway", "aws direct connect gateway", "azure", "google cloud", "alibaba cloud", "telekom cloud",
                               "stackit"]]
     ]
+    readonly property var bgLayer: root.layers.find(l => l.active && !l.frame) || null
+    readonly property var bg: bgLayer ? bgLayer.background : null
+    readonly property var bgs: bgLayer ? bgLayer.settings : ({})
+    function setBackground(key, value) { if (bgLayer) root.ctl.setLayerBackground(bgLayer.id, key, String(value)) }
+
     readonly property var kindItems: {
         const items = []
         for (const [group, list] of kindGroups) {
@@ -1124,6 +1129,105 @@ Pane {
             }
         }
 
+        Rectangle { visible: root.bgLayer !== null; Layout.fillWidth: true; Layout.topMargin: 8; height: 1; color: root.tc.line }
+        ScrollView {
+            visible: root.bgLayer !== null
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(bgColumn.implicitHeight, root.height * 0.4)
+            Layout.rightMargin: -root.rightPadding + 1
+            rightPadding: root.rightPadding - 1
+            contentWidth: availableWidth
+            ColumnLayout {
+                id: bgColumn
+                width: parent.width
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    wrapMode: Text.WordWrap
+                    text: root.translate("property.layerBackground", { name: root.bgLayer ? root.bgLayer.name : "" })
+                    font.bold: true
+                }
+                CheckBox {
+                    text: root.translate("background.enabled")
+                    checked: root.bg !== null
+                    onToggled: root.setBackground("enabled", checked)
+                }
+                GridLayout {
+                    columns: 2
+                    columnSpacing: 6
+                    Layout.fillWidth: true
+                    Label { text: root.translate("frame.margin") }
+                    SpinBox {
+                        Layout.fillWidth: true
+                        from: 0; to: 400; stepSize: 5
+                        editable: true
+                        value: root.bgs.margin || 0
+                        onValueModified: root.setBackground("margin", value)
+                    }
+                    Label { text: root.translate("background.opacity") }
+                    SpinBox {
+                        Layout.fillWidth: true
+                        from: 0; to: 100; stepSize: 5
+                        editable: true
+                        value: root.bgs.opacity || 0
+                        onValueModified: root.setBackground("opacity", value)
+                    }
+                    Label { text: root.translate("background.corners") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: [root.translate("background.rounded"), root.translate("background.square")]
+                        currentIndex: root.bgs.rounded === false ? 1 : 0
+                        onActivated: (i) => root.setBackground("rounded", i === 0)
+                    }
+                    Label { text: root.translate("background.radius"); visible: root.bgs.rounded }
+                    SpinBox {
+                        visible: root.bgs.rounded
+                        Layout.fillWidth: true
+                        from: 0; to: 100; stepSize: 2
+                        editable: true
+                        value: root.bgs.radius || 0
+                        onValueModified: root.setBackground("radius", value)
+                    }
+                    Label { text: root.translate("background.border") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        readonly property var styles: ["none", "solid", "dashed", "dotted"]
+                        model: styles.map(label => root.translate(label === "none" ? "property.none" : "style." + label))
+                        currentIndex: Math.max(0, styles.indexOf(root.bgs.border))
+                        onActivated: (i) => root.setBackground("border", styles[i])
+                    }
+                    Label { text: root.translate("background.borderWidth"); visible: root.bgs.border !== "none" }
+                    SpinBox {
+                        visible: root.bgs.border !== "none"
+                        Layout.fillWidth: true
+                        from: 1; to: 10
+                        value: Math.round(root.bgs.border_width || 2)
+                        onValueModified: root.setBackground("border_width", value)
+                    }
+                }
+                Label { text: root.translate("background.fill") }
+                ColorPicker {
+                    tc: root.tc
+                    Layout.fillWidth: true
+                    color: root.bgs.fill || "#e0f2fe"
+                    swatches: ["#e0f2fe", "#dbeafe", "#dcfce7", "#fef9c3", "#ffedd5", "#fee2e2", "#f3e8ff", "#f1f5f9",
+                               "#e5e7eb", "#ffffff"]
+                    onPicked: (c) => root.setBackground("fill", c)
+                }
+                Label { visible: root.bgs.border !== "none"; text: root.translate("background.borderColor") }
+                ColorPicker {
+                    tc: root.tc
+                    visible: root.bgs.border !== "none"
+                    Layout.fillWidth: true
+                    color: root.bgs.border_color || "#7dd3fc"
+                    swatches: ["#7dd3fc", "#2563eb", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#9333ea", "#64748b",
+                               "#334155", "#000000"]
+                    onPicked: (c) => root.setBackground("border_color", c)
+                }
+            }
+        }
+
         // layers
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; height: 1; color: root.tc.line }
         RowLayout {
@@ -1303,34 +1407,6 @@ Pane {
                         onActiveFocusChanged: if (!activeFocus) finish(true)
                         Keys.onEscapePressed: finish(false)
                     }
-                    // Background: a filled square in its color when the layer
-                    // has one, an outline when not. Opens its settings.
-                    Item {
-                        visible: !row.modelData.frame
-                        implicitWidth: 22
-                        implicitHeight: 24
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 14; height: 12
-                            radius: row.modelData.background && !row.modelData.background.rounded ? 0 : 3
-                            color: row.modelData.background ? row.modelData.background.fill : "transparent"
-                            border.width: 1.5
-                            border.color: row.modelData.background ? (row.modelData.background.border === "none"
-                                          ? root.tc.muted : row.modelData.background.border_color)
-                                          : (bgMouse.containsMouse ? root.tc.muted : root.tc.faint)
-                        }
-                        MouseArea {
-                            id: bgMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { bgPopup.layerId = row.modelData.id; bgPopup.open() }
-                        }
-                        ToolTip.visible: bgMouse.containsMouse
-                        ToolTip.delay: 500
-                        ToolTip.text: row.modelData.background ? root.translate("layer.backgroundHint")
-                                                               : root.translate("layer.addBackgroundHint")
-                    }
                     // Name tag: dark when the layer's name shows on its devices.
                     Item {
                         visible: !row.modelData.frame
@@ -1435,108 +1511,6 @@ Pane {
             color: root.tc.faint
             font.pixelSize: 11
             text: root.translate("layer.instructions")
-        }
-    }
-
-    // Settings of one layer's background.
-    Popup {
-        id: bgPopup
-        property int layerId: -1
-        readonly property var layer: root.layers.find(l => l.id === layerId) || null
-        readonly property var bg: layer ? layer.background : null
-        function set(key, value) { root.ctl.setLayerBackground(layerId, key, String(value)) }
-        parent: Overlay.overlay
-        x: Math.max(8, root.mapToItem(Overlay.overlay, 0, 0).x - width - 8)
-        y: Math.max(8, (Overlay.overlay ? Overlay.overlay.height : 600) - height - 40)
-        width: 260
-        padding: 12
-        modal: false
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        ColumnLayout {
-            width: parent.width
-            spacing: 6
-            Label { text: root.translate("property.layerBackground", { name: bgPopup.layer ? bgPopup.layer.name : "" }); font.bold: true }
-            CheckBox {
-                text: root.translate("background.enabled")
-                checked: bgPopup.bg !== null
-                onToggled: bgPopup.set("enabled", checked)
-            }
-            GridLayout {
-                visible: bgPopup.bg !== null
-                columns: 2
-                columnSpacing: 6
-                Layout.fillWidth: true
-                Label { text: root.translate("frame.margin") }
-                SpinBox {
-                    Layout.fillWidth: true
-                    from: 0; to: 400; stepSize: 5
-                    editable: true
-                    value: bgPopup.bg ? bgPopup.bg.margin : 30
-                    onValueModified: bgPopup.set("margin", value)
-                }
-                Label { text: root.translate("background.opacity") }
-                SpinBox {
-                    Layout.fillWidth: true
-                    from: 0; to: 100; stepSize: 5
-                    editable: true
-                    value: bgPopup.bg ? bgPopup.bg.opacity : 50
-                    onValueModified: bgPopup.set("opacity", value)
-                }
-                Label { text: root.translate("background.corners") }
-                ComboBox {
-                    Layout.fillWidth: true
-                    model: [root.translate("background.rounded"), root.translate("background.square")]
-                    currentIndex: bgPopup.bg && !bgPopup.bg.rounded ? 1 : 0
-                    onActivated: (i) => bgPopup.set("rounded", i === 0)
-                }
-                Label { text: root.translate("background.radius"); visible: bgPopup.bg !== null && bgPopup.bg.rounded }
-                SpinBox {
-                    visible: bgPopup.bg !== null && bgPopup.bg.rounded
-                    Layout.fillWidth: true
-                    from: 0; to: 100; stepSize: 2
-                    editable: true
-                    value: bgPopup.bg ? bgPopup.bg.radius : 14
-                    onValueModified: bgPopup.set("radius", value)
-                }
-                Label { text: root.translate("background.border") }
-                ComboBox {
-                    Layout.fillWidth: true
-                    readonly property var styles: ["none", "solid", "dashed", "dotted"]
-                    model: styles.map(label => root.translate(label === "none" ? "property.none" : "style." + label))
-                    currentIndex: bgPopup.bg ? Math.max(0, styles.indexOf(bgPopup.bg.border)) : 1
-                    onActivated: (i) => bgPopup.set("border", styles[i])
-                }
-                Label { text: root.translate("background.borderWidth"); visible: bgPopup.bg !== null && bgPopup.bg.border !== "none" }
-                SpinBox {
-                    visible: bgPopup.bg !== null && bgPopup.bg.border !== "none"
-                    Layout.fillWidth: true
-                    from: 1; to: 10
-                    value: bgPopup.bg ? Math.round(bgPopup.bg.border_width) : 2
-                    onValueModified: bgPopup.set("border_width", value)
-                }
-            }
-            Label { visible: bgPopup.bg !== null; text: root.translate("background.fill") }
-            ColorPicker {
-                tc: root.tc
-                visible: bgPopup.bg !== null
-                Layout.fillWidth: true
-                color: bgPopup.bg ? bgPopup.bg.fill : "#e0f2fe"
-                swatches: ["#e0f2fe", "#dbeafe", "#dcfce7", "#fef9c3", "#ffedd5", "#fee2e2", "#f3e8ff", "#f1f5f9",
-                           "#e5e7eb", "#ffffff"]
-                onPicked: (c) => bgPopup.set("fill", c)
-            }
-            Label { visible: bgPopup.bg !== null && bgPopup.bg.border !== "none"; text: root.translate("background.borderColor") }
-            ColorPicker {
-                tc: root.tc
-                visible: bgPopup.bg !== null && bgPopup.bg.border !== "none"
-                Layout.fillWidth: true
-                color: bgPopup.bg ? bgPopup.bg.border_color : "#7dd3fc"
-                swatches: ["#7dd3fc", "#2563eb", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#9333ea", "#64748b",
-                           "#334155", "#000000"]
-                onPicked: (c) => bgPopup.set("border_color", c)
-            }
         }
     }
 

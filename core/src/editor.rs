@@ -3987,7 +3987,8 @@ impl Editor {
             l.background = (value == "true").then(|| l.background.clone().unwrap_or_default());
             return true;
         }
-        let Some(bg) = l.background.as_mut() else { return false };
+        let mut owned = l.background.clone().unwrap_or_default();
+        let bg = &mut owned;
         let num = |lo: f64, hi: f64| value.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(lo, hi));
         match key {
             "margin" => bg.margin = num(0.0, 1000.0).unwrap_or(bg.margin),
@@ -4006,6 +4007,7 @@ impl Editor {
             },
             _ => return false,
         }
+        l.background = Some(owned);
         true
     }
 
@@ -4021,6 +4023,10 @@ impl Editor {
     /// name with theirs.
     pub fn layers_json(&self) -> String {
         let doc = &self.doc;
+        let bg_json = |b: &crate::model::LayerBackground| json!({
+            "margin": b.margin, "fill": b.fill, "opacity": b.opacity, "border": b.border.as_str(),
+            "border_color": b.border_color, "border_width": b.border_width, "rounded": b.rounded,
+            "radius": b.radius});
         let v: Vec<Value> = doc
             .layer_tree()
             .into_iter()
@@ -4029,15 +4035,13 @@ impl Editor {
                 json!({"id": l.id, "name": l.display_name(self.language), "visible": l.visible, "locked": l.locked, "show_name": l.show_name,
                        "active": l.id == doc.active_layer, "count": doc.layer_count(l.id),
                        "frame": l.frame.is_some(),
+                       "settings": bg_json(&l.background.clone().unwrap_or_default()),
                        "parent": l.parent, "depth": depth, "expanded": l.expanded,
                        "children": doc.layers.iter().filter(|x| x.parent == l.id).count(),
                        "folded": above.iter().any(|a| doc.layer(*a).is_some_and(|p| !p.expanded)),
                        "shown": doc.layer_visible(l.id), "held": doc.layer_locked(l.id),
                        "path": doc.layer_path_in(l.id, self.language),
-                       "background": l.background.as_ref().map(|b| json!({
-                           "margin": b.margin, "fill": b.fill, "opacity": b.opacity, "border": b.border.as_str(),
-                           "border_color": b.border_color, "border_width": b.border_width, "rounded": b.rounded,
-                           "radius": b.radius}))})
+                       "background": l.background.as_ref().map(bg_json)})
             })
             .collect();
         Value::Array(v).to_string()
@@ -6517,8 +6521,18 @@ mod tests {
         // Typing the margin was one undo step; "false" removes it.
         e.set_layer_background(layer, "enabled", "false");
         assert!(e.doc.layer_backgrounds().is_empty());
+        let layers: Value = serde_json::from_str(&e.layers_json()).unwrap();
+        let row = layers.as_array().unwrap().iter().find(|l| l["id"] == layer).unwrap();
+        assert!(row["background"].is_null() && row["settings"]["margin"].as_f64() == Some(30.0));
+        let undo = e.undo.len();
+        assert!(e.set_layer_background(layer, "fill", "#fee2e2"));
+        assert_eq!(e.doc.layer(layer).unwrap().background.as_ref().map(|b| b.fill.as_str()), Some("#fee2e2"));
+        assert_eq!(e.undo.len(), undo + 1);
+        e.set_layer_background(layer, "enabled", "false");
         let saved = Diagram::from_json(&e.doc.to_json()).unwrap();
         assert!(saved.layer(empty).unwrap().background.is_some(), "kept with the file");
+        e.set_layer_background(empty, "enabled", "false");
+        assert!(!e.set_layer_background(empty, "border", "wavy") && e.doc.layer(empty).unwrap().background.is_none());
     }
 
     #[test]

@@ -277,6 +277,9 @@
 .sg-swatch.sg-on { border: 2px solid var(--sg-accent); }
 
 /* Layers, pinned under the panel. */
+.sg-bgsec { flex: 0 0 auto; max-height: 40%; overflow-y: auto; border-top: 1px solid var(--sg-line); padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 5px; scrollbar-gutter: stable; }
+.sg-bgsec[hidden] { display: none; }
+.sg-bgsec h3 { margin: 4px 0 2px; }
 .sg-layers { border-top: 1px solid var(--sg-line); padding: 4px 12px 8px; }
 .sg-layers h3 { margin: 4px 0; }
 .sg-layer-list { max-height: 180px; overflow-y: auto; }
@@ -322,17 +325,6 @@
 }
 .sg-panel .sg-icon:hover { background-color: transparent; opacity: 0.8; }
 .sg-panel .sg-icon.sg-on { opacity: 1; }
-/* Background: an outlined square, filled in the layer's color when it has one. */
-.sg-icon.sg-bg::before {
-    content: "";
-    display: block;
-    width: 14px;
-    height: 12px;
-    margin: auto;
-    border: 1.5px solid var(--border, var(--sg-help));
-    border-radius: var(--radius, 3px);
-    background: var(--fill, transparent);
-}
 .sg-icon.sg-tag {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12'%3E%3Cpath d='M1 6 5 1h10v10H5z' fill='none' stroke='%230f172a' stroke-width='1.5'/%3E%3Ccircle cx='5.5' cy='6' r='1.5' fill='%230f172a'/%3E%3C/svg%3E");
 }
@@ -406,7 +398,6 @@
 .sg-choice:hover { background: var(--sg-bar); }
 .sg-choice span { color: var(--sg-muted); font-size: 11.5px; }
 .sg-layout input[type="number"] { width: 80px; padding: 3px 6px; border: 1px solid var(--sg-border); border-radius: 4px; }
-.sg-bg-popup { width: 270px; max-height: calc(100% - 60px); overflow-y: auto; }
 .sg-popup input[type="text"], .sg-popup input[type="number"], .sg-popup select {
     width: 100%;
     padding: 3px 6px;
