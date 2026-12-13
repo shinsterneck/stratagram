@@ -859,6 +859,7 @@ pub fn refresh_partial(doc: &mut Diagram, fresh: &Diagram) -> Refreshed {
 
 fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed {
     identify_legacy_groups(doc);
+    let filled: HashSet<Id> = doc.layers.iter().filter(|l| !empty_leaf(doc, l.id)).map(|l| l.id).collect();
     let mut out = Refreshed::default();
     let by_source: HashMap<String, Id> =
         doc.devices.iter().filter(|d| !d.source.is_empty()).map(|d| (d.source.clone(), d.id)).collect();
@@ -1070,23 +1071,22 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
         doc.traces = traces;
     }
 
-    // Only a full refresh tells us which layers are no longer needed.
-    if !partial {
-        let sources: HashSet<_> = fresh.layers.iter().map(|l| l.source.as_str()).collect();
-        loop {
-            let empty: Vec<_> = doc.layers.iter().filter(|l| {
-                let gone = !l.source.is_empty() && !sources.contains(l.source.as_str());
-                let group = l.netbox_group.starts_with("type/") && Some(l.id) != home;
-                (gone || group) && l.id != doc.active_layer && empty_leaf(doc, l.id)
-            }).map(|l| l.id).collect();
-            // Locked layers stay. Only a removal can leave another parent empty.
-            let count = doc.layers.len();
-            for id in empty {
-                doc.remove_layer(id);
-            }
-            if doc.layers.len() == count {
-                break;
-            }
+    // Only a full refresh tells us which layers NetBox no longer has; a
+    // partial one removes just the layers by type that it emptied.
+    let sources: HashSet<_> = fresh.layers.iter().map(|l| l.source.as_str()).collect();
+    loop {
+        let empty: Vec<_> = doc.layers.iter().filter(|l| {
+            let gone = !partial && !l.source.is_empty() && !sources.contains(l.source.as_str());
+            let group = l.netbox_group.starts_with("type/") && Some(l.id) != home && (!partial || filled.contains(&l.id));
+            (gone || group) && l.id != doc.active_layer && empty_leaf(doc, l.id)
+        }).map(|l| l.id).collect();
+        // Locked layers stay. Only a removal can leave another parent empty.
+        let count = doc.layers.len();
+        for id in empty {
+            doc.remove_layer(id);
+        }
+        if doc.layers.len() == count {
+            break;
         }
     }
 
@@ -2084,6 +2084,19 @@ mod tests {
         let floor = &sheets[1];
         assert_eq!(floor.layer_path(by_name(floor, "esx-01").layer), "Floor 1 / Servers / esx-01");
         assert!(!floor.layers.iter().any(|l| l.name == "Building A"));
+    }
+
+    #[test]
+    fn a_partial_refresh_removes_only_the_type_layers_it_emptied() {
+        let data: SiteData = serde_json::from_value(site_with_locations()).unwrap();
+        let mut doc = site_diagram(&data, &Options { type_layers: true, ..Default::default() });
+        let idle = doc.add_layer("Idle");
+        doc.layer_mut(idle).unwrap().netbox_group = "type/idle".into();
+        let r = refresh_partial(&mut doc, &site_diagram(&data, &by_locations()));
+        assert_eq!(r.relocated, 3, "{}", r.summary());
+        let roots: Vec<&str> = doc.layers.iter().filter(|l| l.parent == 0).map(|l| l.name.as_str()).collect();
+        assert!(!roots.contains(&"Servers") && !roots.contains(&"Firewalls"), "{roots:?}");
+        assert!(doc.layer(idle).is_some(), "already empty before: {roots:?}");
     }
 
     #[test]
