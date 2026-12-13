@@ -458,14 +458,19 @@ Pane {
                         nameFilters: [root.translate("filter.image")]
                         onAccepted: root.setFrame(key, decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
                     }
-                    ColorPicker {
-                        tc: root.tc
+                    RowLayout {
                         visible: root.frame !== null
                         Layout.fillWidth: true
-                        color: root.frame ? root.frame.color : "#1e293b"
-                        swatches: ["#1e293b", "#000000", "#1e3a8a", "#2563eb", "#0f766e", "#16a34a", "#b91c1c",
-                                   "#ea580c", "#7c3aed", "#e20074"]
-                        onPicked: (c) => root.setFrame("color", c)
+                        Label { text: root.translate("property.color"); Layout.preferredWidth: 88 }
+                        ColorPicker {
+                            tc: root.tc
+                            translate: root.translate
+                            Layout.fillWidth: true
+                            color: root.frame ? root.frame.color : "#1e293b"
+                            swatches: ["#1e293b", "#000000", "#1e3a8a", "#2563eb", "#0f766e", "#16a34a", "#b91c1c",
+                                       "#ea580c", "#7c3aed", "#e20074"]
+                            onPicked: (c) => root.setFrame("color", c)
+                        }
                     }
                 }
 
@@ -577,6 +582,7 @@ Pane {
                     Label { text: root.translate("property.fillColor") + (root.dev && root.mixed(root.dev.color) ? root.translate("value.mixedSuffix") : "") }
                     ColorPicker {
                         tc: root.tc
+                        translate: root.translate
                         Layout.fillWidth: true
                         color: root.dev && !root.mixed(root.dev.color) ? root.dev.color : ""
                         swatches: root.deviceColors
@@ -737,6 +743,7 @@ Pane {
                     Label { text: root.translate("property.color") + (root.note && root.mixed(root.note.color) ? root.translate("value.mixedSuffix") : "") }
                     ColorPicker {
                         tc: root.tc
+                        translate: root.translate
                         Layout.fillWidth: true
                         color: root.note && !root.mixed(root.note.color) ? root.note.color : ""
                         swatches: root.linkColors
@@ -786,6 +793,7 @@ Pane {
                     Label { text: root.translate("property.color") }
                     ColorPicker {
                         tc: root.tc
+                        translate: root.translate
                         Layout.fillWidth: true
                         color: root.type === "point" ? root.sel.color : ""
                         swatches: root.linkColors
@@ -833,6 +841,7 @@ Pane {
                     Label { text: root.translate("property.color") }
                     ColorPicker {
                         tc: root.tc
+                        translate: root.translate
                         Layout.fillWidth: true
                         color: root.type === "port" ? root.sel.color : ""
                         swatches: root.linkColors
@@ -1018,6 +1027,7 @@ Pane {
                     Label { text: root.translate("property.color") + (root.link && root.mixed(root.link.color) ? root.translate("value.mixedSuffix") : "") }
                     ColorPicker {
                         tc: root.tc
+                        translate: root.translate
                         Layout.fillWidth: true
                         color: root.link && !root.mixed(root.link.color) ? root.link.color : ""
                         swatches: root.linkColors
@@ -1172,25 +1182,27 @@ Pane {
                         value: Math.round(root.bgs.border_width || 2)
                         onValueModified: root.setBackground("border_width", value)
                     }
-                }
-                Label { text: root.translate("background.fill") }
-                ColorPicker {
-                    tc: root.tc
-                    Layout.fillWidth: true
-                    color: root.bgs.fill || "#e0f2fe"
-                    swatches: ["#e0f2fe", "#dbeafe", "#dcfce7", "#fef9c3", "#ffedd5", "#fee2e2", "#f3e8ff", "#f1f5f9",
-                               "#e5e7eb", "#ffffff"]
-                    onPicked: (c) => root.setBackground("fill", c)
-                }
-                Label { visible: root.bgs.border !== "none"; text: root.translate("background.borderColor") }
-                ColorPicker {
-                    tc: root.tc
-                    visible: root.bgs.border !== "none"
-                    Layout.fillWidth: true
-                    color: root.bgs.border_color || "#7dd3fc"
-                    swatches: ["#7dd3fc", "#2563eb", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#9333ea", "#64748b",
-                               "#334155", "#000000"]
-                    onPicked: (c) => root.setBackground("border_color", c)
+                    Label { text: root.translate("background.fill") }
+                    ColorPicker {
+                        tc: root.tc
+                        translate: root.translate
+                        Layout.fillWidth: true
+                        color: root.bgs.fill || "#e0f2fe"
+                        swatches: ["#e0f2fe", "#dbeafe", "#dcfce7", "#fef9c3", "#ffedd5", "#fee2e2", "#f3e8ff", "#f1f5f9",
+                                   "#e5e7eb", "#ffffff"]
+                        onPicked: (c) => root.setBackground("fill", c)
+                    }
+                    Label { visible: root.bgs.border !== "none"; text: root.translate("background.borderColor") }
+                    ColorPicker {
+                        tc: root.tc
+                        translate: root.translate
+                        visible: root.bgs.border !== "none"
+                        Layout.fillWidth: true
+                        color: root.bgs.border_color || "#7dd3fc"
+                        swatches: ["#7dd3fc", "#2563eb", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#9333ea", "#64748b",
+                                   "#334155", "#000000"]
+                        onPicked: (c) => root.setBackground("border_color", c)
+                    }
                 }
             }
         }

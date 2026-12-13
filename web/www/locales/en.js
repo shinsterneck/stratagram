@@ -445,6 +445,7 @@ export default {
     "property.bottomButton": "↓ Bottom",
     "property.color": "Color",
     "property.connector": "Connector",
+    "property.customColor": "Custom color…",
     "property.defaultColor": "Default color",
     "property.deviceLayer": "as its device ({name})",
     "property.deviceType": "Device type",

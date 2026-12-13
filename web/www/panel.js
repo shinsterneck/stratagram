@@ -135,20 +135,50 @@ function checkbox(label, checked, onToggle, extra = {}) {
 }
 
 // Swatches plus a hex field.
+function ink(c) {
+    let x = (c || "").replace("#", "")
+    if (x.length === 3) x = x.split("").map(d => d + d).join("")
+    const n = parseInt(x, 16)
+    if (x.length !== 6 || isNaN(n)) return ""
+    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 153 ? "#0f172a" : "#ffffff"
+}
+
 function colorPicker(value, swatches, onPick) {
-    const field = h("input", { type: "text", value: value || "", placeholder: "#rrggbb", className: "sg-hex" })
-    field.addEventListener("change", () => {
-        let t = field.value.trim()
-        if (!t.startsWith("#")) t = "#" + t
-        if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(t)) onPick(t)
-        else field.value = value || ""
-    })
     const v = (value || "").toLowerCase()
-    return h("div", { className: "sg-colors" },
-        h("div", { className: "sg-swatches" }, swatches.map(c =>
-            h("button", { className: "sg-swatch" + (c === v ? " sg-on" : ""), title: c, style: { background: c },
-                          onclick: () => onPick(c) }))),
-        field)
+    const custom = h("input", { type: "color", className: "sg-colorinput", tabIndex: -1,
+                                value: /^#[0-9a-f]{6}$/.test(v) ? v : "#ffffff" })
+    custom.addEventListener("change", () => onPick(custom.value))
+    const list = h("div", { className: "sg-colorlist", hidden: true },
+        swatches.map(c => h("button", { type: "button", className: "sg-coloritem" + (c === v ? " sg-on" : ""),
+                                        style: { background: c, color: ink(c) }, onclick: () => { close(); onPick(c) } }, c)),
+        h("button", { type: "button", className: "sg-colorcustom",
+                      onclick: () => { close(); if (custom.showPicker) custom.showPicker(); else custom.click() } }, tr("property.customColor")))
+    const button = h("button", { type: "button", className: "sg-colorbutton", style: { background: value || "", color: ink(value) },
+                                 onclick: () => list.hidden ? open() : close() },
+        h("span", { className: "sg-grow" }, value || "\u2014"), h("span", {}, "\u25be"))
+    const wrap = h("div", { className: "sg-colors" }, button, list, custom)
+    const outside = (e) => { if (!wrap.contains(e.target)) close() }
+    const moved = (e) => { if (!list.contains(e.target)) close() }
+    function open() {
+        const r = button.getBoundingClientRect()
+        list.hidden = false
+        button.classList.add("sg-on")
+        const below = window.innerHeight - r.bottom - 8
+        list.style.left = r.left + "px"
+        list.style.width = r.width + "px"
+        if (below < list.offsetHeight && r.top > below) { list.style.top = ""; list.style.bottom = (window.innerHeight - r.top + 2) + "px" }
+        else { list.style.bottom = ""; list.style.top = (r.bottom + 2) + "px" }
+        document.addEventListener("pointerdown", outside, true)
+        document.addEventListener("scroll", moved, true)
+    }
+    function close() {
+        list.hidden = true
+        button.classList.remove("sg-on")
+        document.removeEventListener("pointerdown", outside, true)
+        document.removeEventListener("scroll", moved, true)
+    }
+    wrap.addEventListener("keydown", (e) => { if (!composing(e) && e.key === "Escape" && !list.hidden) { e.stopPropagation(); close(); button.focus() } })
+    return wrap
 }
 
 function row(label, control) {
@@ -504,7 +534,7 @@ export class Panel {
                        h("button", { onclick: () => input.click() }, frame[key] ? tr("frame.changeLogo") : tr("frame.chooseLogo")),
                        frame[key] ? h("button", { onclick: () => this.setFrame(key, "") }, tr("action.remove")) : null))
         }
-        out.push(h("label", {}, tr("property.color")), colorPicker(frame.color, FRAME_COLORS, c => this.setFrame("color", c)))
+        out.push(row(tr("property.color"), colorPicker(frame.color, FRAME_COLORS, c => this.setFrame("color", c))))
         return out
     }
 
@@ -686,8 +716,8 @@ export class Panel {
         if (bg.rounded) out.push(row(tr("background.radius"), number(bg.radius, 0, 100, 2, v => set("radius", v), 14)))
         out.push(row(tr("background.border"), select(["none", "solid", "dashed", "dotted"].map(s => [s, tr(s === "none" ? "property.none" : "style." + s)]), bg.border, v => set("border", v))))
         if (bg.border !== "none") out.push(row(tr("background.borderWidth"), number(Math.round(bg.border_width), 1, 10, 1, v => set("border_width", v), 2)))
-        out.push(h("label", {}, tr("background.fill")), colorPicker(bg.fill, BG_FILLS, c => set("fill", c)))
-        if (bg.border !== "none") out.push(h("label", {}, tr("background.borderColor")), colorPicker(bg.border_color, BG_BORDERS, c => set("border_color", c)))
+        out.push(row(tr("background.fill"), colorPicker(bg.fill, BG_FILLS, c => set("fill", c))))
+        if (bg.border !== "none") out.push(row(tr("background.borderColor"), colorPicker(bg.border_color, BG_BORDERS, c => set("border_color", c))))
         const scroll = this.bgEl.scrollTop
         this.bgEl.replaceChildren(...out)
         this.bgEl.scrollTop = scroll
