@@ -122,6 +122,14 @@ pub fn type_layer_name(kind: &str) -> String {
     if kind == "internet" {
         return "Internet".into();
     }
+    // Preserve non-English labels instead of appending an English suffix.
+    if !kind.is_ascii() {
+        return kind.into();
+    }
+    plural_type_name(kind)
+}
+
+fn plural_type_name(kind: &str) -> String {
     let plural = if kind.ends_with('s') || kind.ends_with('x') || kind.ends_with("ch") || kind.ends_with("sh") {
         format!("{kind}es")
     } else if let Some(stem) = kind.strip_suffix('y').filter(|s| !s.ends_with(['a', 'e', 'i', 'o', 'u'])) {
@@ -135,16 +143,81 @@ pub fn type_layer_name(kind: &str) -> String {
         .enumerate()
         .map(|(i, w)| match w {
             "aws" | "wlan" | "aci" | "ospf" | "bgp" | "ap" | "aps" => w.to_uppercase().replace("APS", "APs"),
-            _ if i == 0 => w[..1].to_uppercase() + &w[1..],
+            _ if i == 0 => {
+                let mut chars = w.chars();
+                chars.next().map_or_else(String::new, |c| c.to_uppercase().to_string() + chars.as_str())
+            }
             _ => w.to_string(),
         })
         .collect();
     words.join(" ")
 }
 
+pub(crate) fn group_label(layer: &Layer, lang: crate::i18n::Language) -> &str {
+    if lang == crate::i18n::Language::English { return &layer.name; }
+    match layer.netbox_group.as_str() {
+        "cables" if layer.name == CABLES_LAYER => lang.text("netbox.cablesLayer"),
+        "outside" if layer.name == OUTSIDE_LAYER => lang.text("netbox.outsideLayer"),
+        "gone" if layer.name == GONE_LAYER => lang.text("netbox.goneLayer"),
+        "base" if layer.name == "Layer 1" => lang.text("netbox.baseLayer"),
+        group => {
+            if let Some(kind) = group.strip_prefix("type/")
+                && (layer.name == type_layer_name(kind) || layer.name == plural_type_name(kind))
+            {
+                if kind.is_empty() { return lang.text("netbox.otherDevices"); }
+                return crate::shape::kind_label_in(kind, lang);
+            }
+            &layer.name
+        }
+    }
+}
+
+/// Upgrade documents written before groups had identifiers. Infer a type group from
+/// imported devices and the layer's old default label rather than naming unrelated layers.
+pub(crate) fn identify_legacy_groups(doc: &mut Diagram) {
+    if doc.layers.iter().any(|l| !l.netbox_group.is_empty())
+        || !(doc.source.starts_with("dcim.") || doc.devices.iter().any(|d| d.source.starts_with("dcim.")))
+    {
+        return;
+    }
+    let mut groups = HashMap::new();
+    for device in doc.devices.iter().filter(|d| !d.source.is_empty()) {
+        if let Some(layer) = doc.layer(device.layer) {
+            let old = if layer.source == device.source { doc.layer(layer.parent) } else { Some(layer) };
+            if let Some(old) = old.filter(|l| l.source.is_empty() && l.frame.is_none() && (l.name == type_layer_name(&device.kind) || l.name == plural_type_name(&device.kind))) {
+                groups.insert(old.id, format!("type/{}", device.kind));
+            }
+        }
+    }
+    // Names were the only identity of these groups. Their order and show-name
+    // checkboxes were always editable. Prefer the layer with imported items.
+    // For cables we must pick one even on a tie: otherwise refresh mistakes
+    // the sheet for an ungrouped one and moves devices off their home layer.
+    for (name, group) in [(CABLES_LAYER, "cables"), (OUTSIDE_LAYER, "outside"), (GONE_LAYER, "gone"), ("Layer 1", "base")] {
+        let candidates: Vec<_> = doc.layers.iter()
+            .filter(|l| l.parent == 0 && l.frame.is_none() && l.source.is_empty() && l.name == name)
+            .map(|l| l.id).collect();
+        let with_imports: Vec<_> = candidates.iter().copied().filter(|id| {
+            doc.links.iter().any(|link| link.layer == *id && !link.source.is_empty())
+                || doc.devices.iter().any(|d| d.layer == *id && !d.source.is_empty())
+        }).collect();
+        let preferred = if with_imports.is_empty() { &candidates } else { &with_imports };
+        if (preferred.len() == 1 || group == "cables") && let Some(&id) = preferred.first() {
+            groups.insert(id, group.to_owned());
+        }
+    }
+    for (id, group) in groups {
+        if let Some(layer) = doc.layer_mut(id) { layer.netbox_group = group; }
+    }
+}
+
 impl SiteData {
     pub fn parse(json: &str) -> Result<SiteData, String> {
-        serde_json::from_str(json).map_err(|e| format!("not NetBox site data: {e}"))
+        Self::parse_in(json, crate::i18n::Language::English)
+    }
+
+    pub fn parse_in(json: &str, lang: crate::i18n::Language) -> Result<SiteData, String> {
+        serde_json::from_str(json).map_err(|e| lang.format("netbox.invalidSite", &[("error", &e.to_string())]))
     }
 }
 
@@ -496,10 +569,9 @@ fn order_layers(doc: &mut Diagram, key: impl Fn(&Layer, usize) -> (u8, usize)) {
 fn diagram_of(data: &SiteData, opts: &Options, within: Option<&HashSet<u64>>) -> Diagram {
     let mut doc = Diagram::default();
     // With layers by type, the first layer (where lines go) holds the cables.
-    if opts.type_layers
-        && let Some(l) = doc.layers.first_mut()
-    {
-        l.name = CABLES_LAYER.into();
+    if let Some(l) = doc.layers.first_mut() {
+        l.netbox_group = if opts.type_layers { "cables" } else { "base" }.into();
+        if opts.type_layers { l.name = CABLES_LAYER.into(); }
     }
     let mut type_layers: HashMap<(Id, String), Id> = HashMap::new();
     let tree: Vec<(u64, String, Option<u64>)> = location_tree(data)
@@ -554,6 +626,7 @@ fn diagram_of(data: &SiteData, opts: &Options, within: Option<&HashSet<u64>>) ->
                             layer
                         }
                     };
+                    doc.layer_mut(layer).expect("new type layer").netbox_group = format!("type/{kind}");
                     type_layers.insert(key, layer);
                     layer
                 }
@@ -598,6 +671,7 @@ fn diagram_of(data: &SiteData, opts: &Options, within: Option<&HashSet<u64>>) ->
                 let layer = doc.add_layer(OUTSIDE_LAYER);
                 // Its name on its devices tells them apart.
                 if let Some(l) = doc.layer_mut(layer) {
+                    l.netbox_group = "outside".into();
                     l.show_name = true;
                 }
                 doc.active_layer = home;
@@ -684,7 +758,7 @@ fn diagram_of(data: &SiteData, opts: &Options, within: Option<&HashSet<u64>>) ->
             (1, *r as usize)
         } else if located.contains_key(&l.id) {
             (2, tree_pos(l))
-        } else if l.name == OUTSIDE_LAYER && l.parent == 0 {
+        } else if l.netbox_group == "outside" && l.parent == 0 {
             (3, 0)
         } else {
             (1, 1000 + i)
@@ -738,6 +812,10 @@ pub struct Refreshed {
 
 impl Refreshed {
     pub fn summary(&self) -> String {
+        self.summary_with_gone_layers(&std::collections::BTreeMap::new())
+    }
+
+    pub(crate) fn summary_with_gone_layers(&self, gone: &std::collections::BTreeMap<String, usize>) -> String {
         let mut parts = vec![];
         let n = |count: usize, one: &str, many: &str| format!("{count} {}", if count == 1 { one } else { many });
         if self.added_devices > 0 {
@@ -755,10 +833,14 @@ impl Refreshed {
         if self.relocated > 0 {
             parts.push(n(self.relocated, "device in another location", "devices in another location"));
         }
-        if self.gone > 0 {
+        if self.gone > 0 && gone.is_empty() {
             parts.push(format!("{} gone (on the layer \"{GONE_LAYER}\")", self.gone));
         }
-        if parts.is_empty() { "Up to date with NetBox.".into() } else { format!("From NetBox: {}.", parts.join(", ")) }
+        for (name, count) in gone {
+            let quoted = serde_json::to_string(name).expect("serializing a string");
+            parts.push(format!("{count} gone (on the layer {quoted})"));
+        }
+        if parts.is_empty() { "Updated from NetBox.".into() } else { format!("From NetBox: {}.", parts.join(", ")) }
     }
 }
 
@@ -776,30 +858,26 @@ pub fn refresh_partial(doc: &mut Diagram, fresh: &Diagram) -> Refreshed {
 }
 
 fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed {
+    identify_legacy_groups(doc);
     let mut out = Refreshed::default();
     let by_source: HashMap<String, Id> =
         doc.devices.iter().filter(|d| !d.source.is_empty()).map(|d| (d.source.clone(), d.id)).collect();
-    let home = doc.layers.iter().find(|l| l.frame.is_none() && l.name != GONE_LAYER && l.name != OUTSIDE_LAYER).map(|l| l.id);
-    let gone_layer = doc.layers.iter().find(|l| l.name == GONE_LAYER).map(|l| l.id);
+    let home = doc.layers.iter().find(|l| l.frame.is_none() && !matches!(l.netbox_group.as_str(), "gone" | "outside")).map(|l| l.id);
+    let gone_layer = doc.layers.iter().find(|l| l.netbox_group == "gone").map(|l| l.id);
     // With layers by type, fresh devices and cables go on the layers of
     // their names (made when missing); a diagram from before them gets them
     // at its first refresh, NetBox's devices and cables moving onto them.
-    let by_type = fresh.layers.iter().any(|l| l.name == CABLES_LAYER);
-    let regroup = by_type && !doc.layers.iter().any(|l| l.name == CABLES_LAYER);
-    let managed: HashSet<String> = fresh
-        .layers
-        .iter()
-        .filter(|l| l.name != OUTSIDE_LAYER && l.frame.is_none() && l.source.is_empty())
-        .map(|l| l.name.clone())
-        .collect();
+    let by_type = fresh.layers.iter().any(|l| l.netbox_group == "cables");
+    let regroup = by_type && !doc.layers.iter().any(|l| l.netbox_group == "cables");
     // (None without layers by type: new items go on the active layer.)
     let layer_for = |doc: &mut Diagram, id: Id| -> Option<Id> { if by_type { layer_like(doc, fresh, id) } else { None } };
     // Devices from other locations (on a location's sheet) on their layer.
-    let fresh_outside = fresh.layers.iter().find(|l| l.name == OUTSIDE_LAYER).map(|l| l.id);
-    let mut outside = doc.layers.iter().find(|l| l.name == OUTSIDE_LAYER).map(|l| l.id);
+    let fresh_outside = fresh.layers.iter().find(|l| l.netbox_group == "outside").map(|l| l.id);
+    let mut outside = doc.layers.iter().find(|l| l.netbox_group == "outside").map(|l| l.id);
     if outside.is_none() && fresh_outside.is_some_and(|o| fresh.devices.iter().any(|d| d.layer == o)) {
         let id = doc.add_layer(OUTSIDE_LAYER);
         if let Some(l) = doc.layer_mut(id) {
+            l.netbox_group = "outside".into();
             l.show_name = true;
         }
         outside = Some(id);
@@ -807,7 +885,9 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
 
     // Devices and their ports: fresh ids to ids in `doc`.
     let mut new_ports: Vec<Endpoint> = vec![];
-    let mut dev_map: HashMap<Id, Id> = HashMap::new();
+    let mut known_links: HashSet<_> = doc.links.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.clone()).collect();
+    let new_ends: HashSet<_> = fresh.links.iter().filter(|l| !known_links.contains(&l.source))
+        .flat_map(|l| [l.from.port, l.to.port]).collect();
     let mut port_map: HashMap<Id, Endpoint> = HashMap::new();
     let mut new_devices = vec![];
     for f in &fresh.devices {
@@ -820,11 +900,11 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
                 let layer = doc.device(id).expect("device by source").layer;
                 let on = doc.layer(layer);
                 let on_own = on.is_some_and(|l| !l.source.is_empty() && l.source == f.source);
-                let regular = Some(layer) == home || on.is_some_and(|l| managed.contains(&l.name) || !l.source.is_empty());
+                let regular = Some(layer) == home || on.is_some_and(|l| !l.netbox_group.is_empty() || !l.source.is_empty());
                 let back = gone_layer.is_some() && Some(layer) == gone_layer;
                 let fl = fresh.layer(f.layer);
-                let type_name = fl.and_then(|l| fresh.layer(l.parent)).map(|p| p.name.as_str());
-                let to_own = by_type && fl.is_some_and(|l| !l.source.is_empty()) && !on_own && on.is_some_and(|l| Some(l.name.as_str()) == type_name);
+                let type_group = fl.and_then(|l| fresh.layer(l.parent)).map(|p| p.netbox_group.as_str());
+                let to_own = by_type && fl.is_some_and(|l| !l.source.is_empty()) && !on_own && on.is_some_and(|l| l.netbox_group.starts_with("type/") && Some(l.netbox_group.as_str()) == type_group);
                 let moved = if out_now && (regular || back) {
                     outside
                 } else if !out_now && (back || outside.is_some() && Some(layer) == outside || regroup && Some(layer) == home || to_own) {
@@ -833,7 +913,10 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
                     None
                 };
                 // Its own layer is named after it.
-                if let Some(l) = doc.layers.iter_mut().find(|l| !l.source.is_empty() && l.source == f.source) {
+                let old_name = doc.device(id).expect("device by source").name.clone();
+                if let Some(l) = doc.layers.iter_mut().find(|l| !l.source.is_empty() && l.source == f.source)
+                    && l.name == old_name
+                {
                     l.name = f.name.clone();
                 }
                 if on_own
@@ -872,8 +955,11 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
                 id
             }
         };
-        dev_map.insert(f.id, id);
         for fp in &f.ports {
+            // A circuit's port stands for just its end of a cable.
+            if fp.source.is_empty() && !new_ends.contains(&fp.id) {
+                continue;
+            }
             let existing = doc.device(id).and_then(|d| d.ports.iter().find(|p| !fp.source.is_empty() && p.source == fp.source)).map(|p| p.id);
             let port = match existing {
                 Some(port) => {
@@ -903,8 +989,6 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
     }
 
     // Links.
-    let mut known_links: std::collections::HashSet<String> =
-        doc.links.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.clone()).collect();
     for fl in &fresh.links {
         if known_links.contains(&fl.source) {
             let moves = |l: &crate::model::Link| gone_layer.is_some() && Some(l.layer) == gone_layer || regroup && Some(l.layer) == home;
@@ -948,6 +1032,7 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
             let id = doc.add_layer(GONE_LAYER);
             // Its name on its devices marks them on the drawing.
             if let Some(l) = doc.layer_mut(id) {
+                l.netbox_group = "gone".into();
                 l.show_name = true;
             }
             id
@@ -985,30 +1070,35 @@ fn refresh_with(doc: &mut Diagram, fresh: &Diagram, partial: bool) -> Refreshed 
         doc.traces = traces;
     }
 
-    let fresh_sources: HashSet<&str> = fresh.layers.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.as_str()).collect();
-    loop {
-        let empty: Vec<Id> = doc
-            .layers
-            .iter()
-            .filter(|l| {
-                let gone_own = !partial && !l.source.is_empty() && !fresh_sources.contains(l.source.as_str());
-                let emptied_type = l.source.is_empty() && l.name != CABLES_LAYER && managed.contains(&l.name) && Some(l.id) != home;
-                gone_own || emptied_type
-            })
-            .filter(|l| doc.layer_count(l.id) == 0 && !doc.layers.iter().any(|x| x.parent == l.id) && l.id != doc.active_layer)
-            .map(|l| l.id)
-            .collect();
-        if empty.is_empty() {
-            break;
-        }
-        for id in empty {
-            doc.remove_layer(id);
+    // Only a full refresh tells us which layers are no longer needed.
+    if !partial {
+        let sources: HashSet<_> = fresh.layers.iter().map(|l| l.source.as_str()).collect();
+        loop {
+            let empty: Vec<_> = doc.layers.iter().filter(|l| {
+                let gone = !l.source.is_empty() && !sources.contains(l.source.as_str());
+                let group = l.netbox_group.starts_with("type/") && Some(l.id) != home;
+                (gone || group) && l.id != doc.active_layer && empty_leaf(doc, l.id)
+            }).map(|l| l.id).collect();
+            // Locked layers stay. Only a removal can leave another parent empty.
+            let count = doc.layers.len();
+            for id in empty {
+                doc.remove_layer(id);
+            }
+            if doc.layers.len() == count {
+                break;
+            }
         }
     }
 
     place_new(doc, &new_devices);
     face_new_ports(doc, &new_ports);
     out
+}
+
+// A port can be on a layer of its own, apart from its device.
+fn empty_leaf(doc: &Diagram, id: Id) -> bool {
+    doc.layer_count(id) == 0 && !doc.layers.iter().any(|l| l.parent == id)
+        && !doc.devices.iter().flat_map(|d| &d.ports).any(|p| p.layer == id)
 }
 
 pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
@@ -1020,6 +1110,10 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
     }
     let ports: HashSet<Id> = d.devices.iter().flat_map(|x| x.ports.iter().map(|p| p.id)).collect();
     d.links.retain(|l| ports.contains(&l.from.port) && ports.contains(&l.to.port));
+    let ends: HashSet<_> = d.links.iter().flat_map(|l| [l.from.port, l.to.port]).collect();
+    for x in &mut d.devices {
+        x.ports.retain(|p| !p.source.is_empty() || ends.contains(&p.id));
+    }
     let links: HashSet<Id> = d.links.iter().map(|l| l.id).collect();
     d.traces.retain(|t| t.links.iter().all(|l| links.contains(l)));
     let first = d.layers.first().map(|l| l.id);
@@ -1028,8 +1122,7 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
             .layers
             .iter()
             .filter(|l| Some(l.id) != first && l.frame.is_none())
-            .filter(|l| d.layer_count(l.id) == 0 && !d.layers.iter().any(|x| x.parent == l.id))
-            .filter(|l| !d.devices.iter().any(|x| x.ports.iter().any(|p| p.layer == l.id)))
+            .filter(|l| empty_leaf(&d, l.id))
             .map(|l| l.id)
             .collect();
         if empty.is_empty() {
@@ -1040,37 +1133,37 @@ pub fn select(fresh: &Diagram, chosen: &HashSet<String>) -> Diagram {
     d
 }
 
-pub fn site_tree(fresh: &Diagram, site: &str) -> Value {
-    fn device(x: &crate::model::Device) -> Value {
+pub fn site_tree(fresh: &Diagram, site: &str, lang: crate::i18n::Language) -> Value {
+    fn device(x: &crate::model::Device, lang: crate::i18n::Language) -> Value {
         let ports: Vec<Value> = x
             .ports
             .iter()
             .filter(|p| !p.source.is_empty())
             .map(|p| serde_json::json!({"key": p.source, "name": if p.name.is_empty() { p.source.clone() } else { p.name.clone() }, "kind": "port"}))
             .collect();
-        serde_json::json!({"key": x.source, "name": x.name, "kind": "device", "type": x.kind, "children": ports})
+        serde_json::json!({"key": x.source, "name": x.name, "kind": "device", "type": crate::shape::kind_label_in(&x.kind, lang), "children": ports})
     }
-    fn layer(doc: &Diagram, id: Id) -> Option<Value> {
+    fn layer(doc: &Diagram, id: Id, lang: crate::i18n::Language) -> Option<Value> {
         let l = doc.layer(id)?;
         if let Some(x) = doc.devices.iter().find(|x| !l.source.is_empty() && x.source == l.source) {
-            return Some(device(x));
+            return Some(device(x, lang));
         }
-        let mut children: Vec<Value> = doc.layers.iter().filter(|c| c.parent == id).filter_map(|c| layer(doc, c.id)).collect();
-        children.extend(doc.devices.iter().filter(|x| x.layer == id && !x.source.is_empty()).map(device));
+        let mut children: Vec<Value> = doc.layers.iter().filter(|c| c.parent == id).filter_map(|c| layer(doc, c.id, lang)).collect();
+        children.extend(doc.devices.iter().filter(|x| x.layer == id && !x.source.is_empty()).map(|x| device(x, lang)));
         if children.is_empty() {
             return None;
         }
         let kind = if l.source.starts_with("dcim.location:") { "location" } else { "group" };
-        Some(serde_json::json!({"key": if l.source.is_empty() { format!("layer:{id}") } else { l.source.clone() }, "name": l.name, "kind": kind, "children": children}))
+        Some(serde_json::json!({"key": if l.source.is_empty() { format!("layer:{id}") } else { l.source.clone() }, "name": l.display_name(lang), "kind": kind, "children": children}))
     }
     let first = fresh.layers.first().map(|l| l.id).unwrap_or(0);
     let mut children: Vec<Value> = fresh
         .layers
         .iter()
-        .filter(|l| l.parent == 0 && l.id != first && l.frame.is_none() && l.name != OUTSIDE_LAYER)
-        .filter_map(|l| layer(fresh, l.id))
+        .filter(|l| l.parent == 0 && l.id != first && l.frame.is_none() && l.netbox_group != "outside")
+        .filter_map(|l| layer(fresh, l.id, lang))
         .collect();
-    children.extend(fresh.devices.iter().filter(|x| x.layer == first && !x.source.is_empty()).map(device));
+    children.extend(fresh.devices.iter().filter(|x| x.layer == first && !x.source.is_empty()).map(|x| device(x, lang)));
     serde_json::json!({"key": "site", "name": site, "kind": "site", "children": children})
 }
 
@@ -1099,9 +1192,27 @@ fn layer_like(doc: &mut Diagram, fresh: &Diagram, id: Id) -> Option<Id> {
     }
     let parent = if fl.parent == 0 { 0 } else { layer_like(doc, fresh, fl.parent)? };
     if fl.source.is_empty()
-        && let Some(l) = doc.layers.iter().find(|l| l.frame.is_none() && l.parent == parent && l.name == fl.name)
+        && let Some(l) = doc.layers.iter().find(|l| l.frame.is_none() && l.parent == parent && l.netbox_group == fl.netbox_group && (!fl.netbox_group.is_empty() || l.name == fl.name))
     {
         return Some(l.id);
+    }
+    // An empty type layer from an older file has no devices from which to
+    // recover its role at load time. The incoming type supplies its old
+    // default name. Adopt it only when the sibling and its role are unambiguous.
+    if let Some(kind) = fl.netbox_group.strip_prefix("type/") {
+        let former_name = plural_type_name(kind);
+        let mut siblings = doc.layers.iter().filter(|l| {
+            l.parent == parent && l.frame.is_none() && (l.name == fl.name || l.name == former_name)
+        });
+        if let Some(layer) = siblings.next()
+            && siblings.next().is_none()
+            && layer.source.is_empty() && layer.netbox_group.is_empty()
+            && empty_leaf(doc, layer.id)
+        {
+            let id = layer.id;
+            doc.layer_mut(id)?.netbox_group = fl.netbox_group.clone();
+            return Some(id);
+        }
     }
     let own = if parent == 0 {
         let active = doc.active_layer;
@@ -1113,6 +1224,7 @@ fn layer_like(doc: &mut Diagram, fresh: &Diagram, id: Id) -> Option<Id> {
     };
     if let Some(l) = doc.layer_mut(own) {
         l.source = fl.source.clone();
+        l.netbox_group = fl.netbox_group.clone();
         l.background = fl.background.clone();
         l.show_name = fl.show_name;
     }
@@ -1544,6 +1656,140 @@ mod tests {
         assert_eq!(names, ["Switches", "Patch panels", "Access points", "Cloud proxies", "WLAN controllers", "Other devices", "Internet", "AWS transit gateways"]);
     }
 
+    #[test]
+    fn localized_groups_survive_refresh_and_round_trip() {
+        use crate::i18n::Language::{Chinese, English};
+        let data: SiteData = serde_json::from_value(site()).unwrap();
+        let opts = Options { type_layers: true, ..Options::default() };
+        let fresh = site_diagram(&data, &opts);
+        let mut doc = fresh.clone();
+        let switches = doc.layers.iter().find(|l| l.netbox_group == "type/switch").unwrap().id;
+        let cables = doc.layers.iter().find(|l| l.netbox_group == "cables").unwrap().id;
+        assert_eq!(doc.layer(switches).unwrap().display_name(Chinese), "交换机");
+        assert_eq!(doc.layer(cables).unwrap().display_name(Chinese), "线缆");
+        // A pre-localization document has the same names but no role metadata.
+        doc.layers.reverse();
+        let gone = doc.add_layer(GONE_LAYER);
+        let archived = by_name(&doc, "fw-01").id;
+        doc.device_mut(archived).unwrap().layer = gone;
+        let outside = doc.add_layer(OUTSIDE_LAYER);
+        assert!(!doc.layer(gone).unwrap().show_name && !doc.layer(outside).unwrap().show_name);
+        for layer in &mut doc.layers { layer.netbox_group.clear(); }
+        let mut doc = Diagram::from_json(&doc.to_json()).unwrap();
+        assert_eq!(doc.layer(switches).unwrap().display_name(Chinese), "交换机");
+        assert_eq!(doc.layer(cables).unwrap().netbox_group, "cables");
+        assert_eq!(doc.layer(gone).unwrap().netbox_group, "gone");
+        assert_eq!(doc.layer(outside).unwrap().netbox_group, "outside");
+        doc.layer_mut(switches).unwrap().name = "现场交换组".into();
+        doc.layer_mut(cables).unwrap().name = "布线".into();
+        assert_eq!(layer_like(&mut doc, &fresh, switches), Some(switches));
+        assert_eq!(layer_like(&mut doc, &fresh, cables), Some(cables));
+        refresh(&mut doc, &fresh);
+        let doc = Diagram::from_json(&doc.to_json()).unwrap();
+        assert_ne!(doc.device(archived).unwrap().layer, gone);
+        assert_eq!(doc.layer(switches).unwrap().display_name(Chinese), "现场交换组");
+        assert_eq!(doc.layer(switches).unwrap().display_name(English), "现场交换组");
+        assert_eq!(doc.layer(cables).unwrap().display_name(Chinese), "布线");
+
+        for (custom, english) in [("自研交换机", "自研交换机"), ("core switch", "Core switches")] {
+            let opts = Options { kinds: [("core-switch".into(), custom.into())].into(), type_layers: true, ..Options::default() };
+            let custom_doc = site_diagram(&data, &opts);
+            let parent = custom_doc.layer(by_name(&custom_doc, "core-01").layer).unwrap().parent;
+            let group = custom_doc.layer(parent).unwrap();
+            assert_eq!(group.display_name(Chinese), custom);
+            assert_eq!(group.display_name(English), english);
+        }
+    }
+
+    #[test]
+    fn ambiguous_legacy_cables_do_not_regroup_devices_or_create_a_third_layer() {
+        let data: SiteData = serde_json::from_value(site()).unwrap();
+        let fresh = site_diagram(&data, &Options { type_layers: true, ..Options::default() });
+        let mut doc = site_diagram(&data, &Options::default());
+        let home = by_name(&doc, "core-01").layer;
+        doc.add_layer(CABLES_LAYER);
+        doc.add_layer(CABLES_LAYER);
+        for layer in &mut doc.layers { layer.netbox_group.clear(); }
+        for _ in 0..2 {
+            refresh(&mut doc, &fresh);
+            assert_eq!(by_name(&doc, "core-01").layer, home);
+            assert_eq!(doc.layers.iter().filter(|l| l.name == CABLES_LAYER).count(), 2);
+            assert_eq!(doc.layers.iter().filter(|l| l.netbox_group == "cables").count(), 1);
+        }
+    }
+
+    #[test]
+    fn refresh_keeps_locked_layers_and_layers_used_only_by_ports() {
+        let mut e = crate::editor::Editor::default();
+        let site = site().to_string();
+        e.import_netbox(&site, "").unwrap();
+        let home = e.doc.active_layer;
+        let ports = e.doc.add_layer("Ports");
+        let locked = e.doc.add_layer("Locked");
+        let empty = e.doc.add_layer("Empty");
+        for id in [ports, locked, empty] {
+            e.doc.layer_mut(id).unwrap().netbox_group = format!("type/{id}");
+        }
+        e.doc.layer_mut(locked).unwrap().locked = true;
+        e.doc.devices[0].ports[0].layer = ports;
+        e.doc.active_layer = home;
+        e.saved_as("site.stratagram");
+        e.refresh_netbox(&site, "").unwrap();
+        assert_eq!(e.doc.devices[0].ports[0].layer, ports);
+        assert!(e.doc.layer(locked).is_some() && e.doc.layer(empty).is_none());
+        assert!(e.dirty);
+        e.undo();
+        assert!(e.doc.layer(empty).is_some());
+    }
+
+    #[test]
+    fn refresh_reuses_unique_empty_legacy_type_layers_only() {
+        let data: SiteData = serde_json::from_value(site()).unwrap();
+        let opts = Options { type_layers: true, ..Options::default() };
+        let fresh = site_diagram(&data, &opts);
+        for ambiguous in [false, true] {
+            let mut doc = fresh.clone();
+            let switch = by_name(&doc, "core-01");
+            let (device, own) = (switch.id, switch.layer);
+            let old_group = doc.layer(own).unwrap().parent;
+            doc.remove_device(device);
+            assert!(doc.remove_layer(own));
+            if ambiguous { doc.add_layer("Switches"); }
+            doc.layer_mut(old_group).unwrap().visible = false;
+            for layer in &mut doc.layers { layer.netbox_group.clear(); }
+            let mut doc = Diagram::from_json(&doc.to_json()).unwrap();
+            assert!(doc.layer(old_group).unwrap().netbox_group.is_empty());
+            refresh(&mut doc, &fresh);
+            let group = doc.layer(by_name(&doc, "core-01").layer).unwrap().parent;
+            assert_eq!(group == old_group, !ambiguous);
+            assert_eq!(doc.layer(group).unwrap().netbox_group, "type/switch");
+            assert!(!doc.layer(old_group).unwrap().visible);
+            assert_eq!(doc.layer(old_group).unwrap().netbox_group.is_empty(), ambiguous);
+            let mut back = Diagram::from_json(&doc.to_json()).unwrap();
+            refresh(&mut back, &fresh);
+            assert_eq!(back.layer(by_name(&back, "core-01").layer).unwrap().parent, group);
+        }
+    }
+
+    #[test]
+    fn pasted_groups_keep_their_identity_only_on_empty_sheets() {
+        let data: SiteData = serde_json::from_value(site()).unwrap();
+        let fresh = site_diagram(&data, &Options { type_layers: true, ..Options::default() });
+        let mut copy = crate::editor::Editor::default();
+        copy.doc = fresh.clone();
+        let id = copy.doc.layers.iter().find(|l| l.netbox_group == "cables").unwrap().id;
+        copy.doc.layer_mut(id).unwrap().name = "布线副本".into();
+        let copied = copy.copy_sheet();
+        for empty in [true, false] {
+            let mut dest = crate::editor::Editor::default();
+            if !empty { dest.doc = fresh.clone(); }
+            assert!(dest.paste(&copied, "", Rect { x: 0.0, y: 0.0, w: 800.0, h: 600.0 }));
+            let group = dest.doc.layers.iter().find(|l| l.name == "布线副本").unwrap();
+            assert_eq!(group.netbox_group == "cables", empty);
+            assert_eq!(dest.doc.layers.iter().filter(|l| l.netbox_group == "cables").count(), 1);
+        }
+    }
+
     fn a1_h(_: &Diagram) -> f64 {
         crate::shape::panel_size(&crate::shape::Front { panel: PatchPanel { ports: 48, connector: Connector::Lc, uplinks: 0 }, switch: false }).1
     }
@@ -1612,6 +1858,7 @@ mod tests {
         // Nothing new: nothing to undo either.
         e.refresh_netbox(&site().to_string(), "").unwrap();
         assert_eq!(e.status, "Up to date with NetBox.");
+        e.import_netbox_selection(&site().to_string(), "", r#"{"items":["circuits.circuit:5"]}"#, false).unwrap();
         assert!(!e.can_undo());
     }
 
@@ -1899,6 +2146,15 @@ mod tests {
         assert!(core["children"].as_array().unwrap().iter().all(|p| p["kind"] == "port" && p["key"].as_str().unwrap().starts_with("dcim.")));
         e.import_netbox(&site_with_locations().to_string(), opts).unwrap();
         assert!(e.netbox_tree("not json", "").is_err());
+        e.set_language(crate::i18n::Language::Chinese);
+        let zh: Value = serde_json::from_str(&e.netbox_tree(&site_with_locations().to_string(), opts).unwrap()).unwrap();
+        let building = &zh["children"][1];
+        assert_eq!(building["name"], "Building A");
+        assert_eq!(names(building), ["交换机", "Floor 1"]);
+        let device = &building["children"][0]["children"][0];
+        assert_eq!(device["key"], core["key"]);
+        assert_eq!(device["name"], core["name"]);
+        assert_eq!(device["type"], "交换机");
     }
 
     #[test]
