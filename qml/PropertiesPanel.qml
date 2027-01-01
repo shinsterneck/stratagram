@@ -566,6 +566,7 @@ Pane {
                         function syncKind() {
                             currentIndex = root.kindItems.findIndex(i => !i.header && i.key === current)
                             editText = currentIndex < 0 ? current : root.kindItems[currentIndex].name
+                            if (!contentItem.activeFocus) contentItem.cursorPosition = 0
                         }
                         onCurrentChanged: syncKind()
                         onModelChanged: Qt.callLater(syncKind)

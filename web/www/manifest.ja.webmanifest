@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Stratagram",
+  "short_name": "Stratagram",
+  "description": "ネットワーク図エディター: 統一されたステンシルと線の種類、クイック追加、自動レイアウト。インストールするとオフラインでも使えます。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f1f5f9",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "pkg/stratagram.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": { "application/x-stratagram": [".stratagram"] }
+    }
+  ],
+  "lang": "ja"
+}

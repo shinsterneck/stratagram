@@ -293,7 +293,7 @@
 .sg-bgsec[hidden] { display: none; }
 .sg-bgsec h3 { margin: 4px 0 2px; }
 .sg-layers { border-top: 1px solid var(--sg-line); padding: 4px 12px 8px; }
-.sg-layers h3 { margin: 4px 0; }
+.sg-layers h3 { margin: 4px 0; white-space: nowrap; }
 .sg-layer-list { max-height: 180px; overflow-y: auto; }
 .sg-layer {
     display: flex;

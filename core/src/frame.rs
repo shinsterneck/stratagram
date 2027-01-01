@@ -1228,7 +1228,7 @@ mod tests {
     fn sensitive_watermark_color_follows_document_text_across_ui_languages() {
         use crate::i18n::Language;
         for lang in Language::ALL {
-            for (mark, expected) in [("机密", "#dc2626"), ("受限", "#dc2626"), ("Confidential", "#dc2626"), ("Vertraulich", "#dc2626"), ("草稿", "#64748b"), ("Entwurf", "#64748b")] {
+            for (mark, expected) in [("机密", "#dc2626"), ("受限", "#dc2626"), ("Confidential", "#dc2626"), ("Vertraulich", "#dc2626"), ("草稿", "#64748b"), ("Entwurf", "#64748b"), ("社外秘", "#dc2626"), ("ドラフト", "#64748b")] {
                 let f = Frame { watermark: mark.into(), ..Frame::default() };
                 let l = layout_in(&f, Rect { x: 0.0, y: 0.0, w: 600.0, h: 300.0 }, &info(), lang);
                 assert!(matches!(&l.overlay[..], [Prim::Watermark { text, color, .. }] if *text == mark.to_uppercase() && color == expected));

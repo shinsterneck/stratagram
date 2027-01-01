@@ -1,0 +1,62 @@
+# Japanese translations for NetBox Stratagram.
+# SPDX-License-Identifier: Apache-2.0
+msgid ""
+msgstr ""
+"Project-Id-Version: netbox-stratagram 1.4.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-01 12:00+0900\n"
+"PO-Revision-Date: 2027-01-01 12:00+0900\n"
+"Last-Translator: Stratagram contributors\n"
+"Language: ja\n"
+"Language-Team: Japanese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Diagram"
+msgstr "図"
+
+#, python-format
+msgid "Diagram of %(site)s"
+msgstr "%(site)s の図"
+
+#, python-brace-format
+msgid "Expected {\"diagram\": ...}."
+msgstr "{\"diagram\": ...} が必要です。"
+
+msgid "Network diagrams of sites, edited in NetBox"
+msgstr "NetBox で編集するサイトのネットワーク図"
+
+msgid "Not a diagram."
+msgstr "図ではありません。"
+
+msgid "The diagram editor was not built into this plugin (see build.sh)."
+msgstr "図エディターがこのプラグインに組み込まれていません (build.sh を参照)。"
+
+msgid "The diagram is too large."
+msgstr "図が大きすぎます。"
+
+msgid "This site has a diagram, but you may not view it."
+msgstr "このサイトには図がありますが、閲覧する権限がありません。"
+
+msgid "You may not save diagrams."
+msgstr "図を保存する権限がありません。"
+
+msgid "You may not save this site's diagram."
+msgstr "このサイトの図を保存する権限がありません。"
+
+msgid "You may not view site diagrams."
+msgstr "サイトの図を閲覧する権限がありません。"
+
+msgid "diagram"
+msgstr "図"
+
+msgid "site"
+msgstr "サイト"
+
+msgid "site diagram"
+msgstr "サイトの図"
+
+msgid "site diagrams"
+msgstr "サイトの図"

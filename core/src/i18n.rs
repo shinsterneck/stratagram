@@ -7,26 +7,29 @@ pub enum Language {
     English,
     Chinese,
     German,
+    Japanese,
 }
 
 type Catalog = HashMap<String, String>;
 static EN: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/en.json")).unwrap());
 static ZH: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/zh-CN.json")).unwrap());
 static DE: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/de.json")).unwrap());
+static JA: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/ja.json")).unwrap());
 
 impl Language {
-    pub const ALL: [Language; 3] = [Self::English, Self::Chinese, Self::German];
+    pub const ALL: [Language; 4] = [Self::English, Self::Chinese, Self::German, Self::Japanese];
 
     pub fn from_tag(tag: &str) -> Self {
         match tag.split(['-', '_', '.', '@']).next() {
             Some(base) if base.eq_ignore_ascii_case("zh") => Self::Chinese,
             Some(base) if base.eq_ignore_ascii_case("de") => Self::German,
+            Some(base) if base.eq_ignore_ascii_case("ja") => Self::Japanese,
             _ => Self::English,
         }
     }
 
     pub fn lookup(self, key: &str) -> Option<&'static str> {
-        let catalog = match self { Self::English => &EN, Self::Chinese => &ZH, Self::German => &DE };
+        let catalog = match self { Self::English => &EN, Self::Chinese => &ZH, Self::German => &DE, Self::Japanese => &JA };
         catalog.get(key).or_else(|| EN.get(key)).map(String::as_str)
     }
 
@@ -156,7 +159,7 @@ mod tests {
             names.sort();
             names
         };
-        for (key, translation) in ZH.iter().chain(DE.iter()) {
+        for (key, translation) in ZH.iter().chain(DE.iter()).chain(JA.iter()) {
             assert!(EN.contains_key(key), "{key}");
             assert_eq!(parameters(&EN[key]), parameters(translation), "{key}");
         }
@@ -172,6 +175,17 @@ mod tests {
         assert_eq!(Language::German.numbered("name.sheet", 2), "Blatt 2");
         assert_eq!(crate::shape::kind_label_in("patch panel", Language::German), "Patchpanel");
         assert_eq!(crate::shape::kind_label_in("my box", Language::German), "my box");
+    }
+
+    #[test]
+    fn japanese_is_picked_from_its_tags_and_translates_captions() {
+        for tag in ["ja", "ja-JP", "ja_JP.UTF-8", "JA"] {
+            assert_eq!(Language::from_tag(tag), Language::Japanese, "{tag}");
+        }
+        assert_eq!(Language::Japanese.numbered("name.layer", 2), "レイヤー 2");
+        assert_eq!(Language::Japanese.numbered("name.sheet", 2), "シート 2");
+        assert_eq!(crate::shape::kind_label_in("firewall", Language::Japanese), "ファイアウォール");
+        assert_eq!(crate::shape::kind_label_in("my box", Language::Japanese), "my box");
     }
 
     #[test]
