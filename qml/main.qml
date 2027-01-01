@@ -33,6 +33,7 @@ ApplicationWindow {
         category: "ui"
         property string language: ""
         property bool panelVisible: true
+        property int panelWidth: 290
         property int layoutGap: 60
         property bool layoutTidyPorts: true
         property bool layoutAvoid: true
@@ -339,17 +340,23 @@ ApplicationWindow {
                 width: Math.max(barFlick.width, implicitWidth)
                 height: barFlick.height
                 spacing: 2
-                ToolButton { action: actNew }
-                ToolButton { action: actOpen }
-                ToolButton { action: actSave }
-                ToolButton { action: actSaveAs }
                 ToolButton {
-                    id: exportButton
-                    text: win.translate("file.exportMenu")
-                    onClicked: exportMenu.open()
+                    id: fileButton
+                    text: win.translate("menu.file")
+                    onClicked: fileMenu.open()
                     Menu {
-                        id: exportMenu
-                        y: exportButton.height
+                        id: fileMenu
+                        y: fileButton.height
+                        width: {
+                            let w = 0
+                            for (let i = 0; i < count; ++i) w = Math.max(w, itemAt(i).implicitWidth)
+                            return w + leftPadding + rightPadding
+                        }
+                        MenuItem { action: actNew }
+                        MenuItem { action: actOpen }
+                        MenuItem { action: actSave }
+                        MenuItem { action: actSaveAs }
+                        MenuSeparator {}
                         MenuItem { action: actExport }
                         MenuItem { action: actExportPng }
                         MenuItem { action: actExportDrawio }
@@ -358,6 +365,17 @@ ApplicationWindow {
                         MenuItem { action: actCopy }
                         MenuItem { action: actCopySheet }
                         MenuItem { action: actPaste; text: win.translate("file.paste") }
+                    }
+                }
+                ToolButton {
+                    id: editButton
+                    text: win.translate("menu.edit")
+                    onClicked: editMenu.open()
+                    Menu {
+                        id: editMenu
+                        y: editButton.height
+                        MenuItem { action: actUndo }
+                        MenuItem { action: actRedo }
                     }
                 }
                 ToolSeparator {}
@@ -382,8 +400,6 @@ ApplicationWindow {
                     ToolTip.delay: 500
                     ToolTip.text: win.translate("desktop.pointHint")
                 }
-                ToolButton { action: actUndo }
-                ToolButton { action: actRedo }
                 ToolButton { action: actDup }
                 ToolButton { action: actDel }
                 ToolSeparator {}
@@ -594,14 +610,30 @@ ApplicationWindow {
             }
             MouseArea {
                 id: handleArea
+                property real startX: 0
+                property real startWidth: 0
+                property real maxWidth: 0
+                property bool dragged: false
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: prefs.panelVisible = !prefs.panelVisible
+                cursorShape: prefs.panelVisible ? Qt.SplitHCursor : Qt.PointingHandCursor
+                onPressed: (mouse) => {
+                    startX = mapToItem(null, mouse.x, 0).x
+                    startWidth = panel.width
+                    dragged = false
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed || !prefs.panelVisible) return
+                    const dx = startX - mapToItem(null, mouse.x, 0).x
+                    if (!dragged && Math.abs(dx) < 4) return
+                    if (!dragged) { dragged = true; maxWidth = Math.max(290, panel.neededWidth()) }
+                    prefs.panelWidth = Math.round(Math.max(240, Math.min(maxWidth, startWidth + dx)))
+                }
+                onClicked: if (!dragged) prefs.panelVisible = !prefs.panelVisible
             }
-            ToolTip.visible: handleArea.containsMouse
+            ToolTip.visible: handleArea.containsMouse && !handleArea.pressed
             ToolTip.delay: 600
-            ToolTip.text: win.translate(prefs.panelVisible ? "view.hidePanel" : "view.showPanel")
+            ToolTip.text: prefs.panelVisible ? win.translate("view.hidePanel") + "\n" + win.translate("view.resizePanel") : win.translate("view.showPanel")
         }
 
         PropertiesPanel {
@@ -610,7 +642,7 @@ ApplicationWindow {
             ctl: ctl
             tc: win.uiColors
             visible: prefs.panelVisible
-            Layout.preferredWidth: 290
+            Layout.preferredWidth: Math.max(240, prefs.panelWidth)
             Layout.fillHeight: true
         }
 

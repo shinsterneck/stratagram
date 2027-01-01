@@ -37,6 +37,22 @@ Pane {
         const contents = subs && on ? root.translate("confirm.layersAndItems", { layers: subs, items: on }) : subs || on
         return root.translate("confirm.removeLayer", { name: l.name, contents })
     }
+    function neededWidth() {
+        let need = 0
+        const reach = item => { need = Math.max(need, item.mapToItem(root, 0, 0).x + item.implicitWidth) }
+        const visit = item => {
+            if (!item || !item.visible) return
+            const kind = item.toString()
+            if (kind.indexOf("ScrollBar") >= 0) return
+            if (item.wrapMode !== undefined && item.wrapMode !== Text.NoWrap) return
+            if (kind.indexOf("ScrollView") >= 0) { visit(item.contentItem); return }
+            if (kind.indexOf("RowLayout") >= 0 || kind.indexOf("GridLayout") >= 0) { reach(item); return }
+            if (item.implicitContentWidth !== undefined || item.text !== undefined || item.children.length === 0) { reach(item); return }
+            for (let i = 0; i < item.children.length; ++i) visit(item.children[i])
+        }
+        visit(root.contentItem)
+        return Math.ceil(need + root.rightPadding)
+    }
 
     // Where the layer list was scrolled to, kept when its rows change.
     property real layerScroll: -1

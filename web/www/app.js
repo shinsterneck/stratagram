@@ -49,6 +49,9 @@ export async function mount(root, options = {}) {
 }
 
 // Settings kept in the browser, per site.
+const PANEL_WIDTH = 290
+const PANEL_MIN = 240
+
 class Prefs {
     constructor(defaults) {
         this.values = Object.assign({}, defaults)
@@ -66,7 +69,7 @@ export class App {
         this.root = root
         this.host = options.host || fileHost()
         this.ctl = new Stratagram(language)
-        this.prefs = new Prefs({ panelVisible: true, layoutGap: 60, layoutTidyPorts: true, layoutAvoid: true,
+        this.prefs = new Prefs({ panelVisible: true, panelWidth: null, layoutGap: 60, layoutTidyPorts: true, layoutAvoid: true,
                                  showGrid: true, snap: true })
         this.clip = null
 
@@ -92,9 +95,10 @@ export class App {
         this.sheetBar = h("div", { className: "sg-sheets" })
         stage.appendChild(this.sheetBar)
         this.forgetSheetViews()
-        this.handle = h("div", { className: "sg-handle", onclick: () => this.togglePanel() })
+        this.handle = h("div", { className: "sg-handle" })
         main.appendChild(this.handle)
         this.panel = new Panel(this, main)
+        this.resizablePanel()
         this.helpEl = h("aside", { className: "sg-panel sg-helppanel" })
         main.appendChild(this.helpEl)
         this.el.lang = language
@@ -145,8 +149,6 @@ export class App {
         if (this.uiStatus && this.uiStatus.text !== status) this.uiStatus = null
         this.status.textContent = this.uiStatus ? tr(this.uiStatus.key, this.uiStatus.values) : translateStatus(language, status)
         this.status.title = this.status.textContent
-        this.buttons.undo.disabled = !ctl.canUndo()
-        this.buttons.redo.disabled = !ctl.canRedo()
         const sheets = ctl.sheets()
         if (sheets !== this.lastSheets && !this.renamingSheet) {
             this.lastSheets = sheets
@@ -317,18 +319,13 @@ export class App {
         const ctl = this.ctl, view = this.view
         const b = (label, title, f, extra = {}) => h("button", Object.assign({ title, onclick: () => { f(); view.focus() } }, extra), label)
         const sep = () => h("span", { className: "sg-sep" })
-        this.buttons = {
-            undo: b(tr("edit.undo"), tr("edit.undoHint"), () => this.run(() => ctl.undo())),
-            redo: b(tr("edit.redo"), tr("edit.redoHint"), () => this.run(() => ctl.redo())),
-        }
         const canNew = this.host.canNew !== false
-        const file = [
-            canNew ? b(tr("file.new"), tr("file.newHint"), () => this.newDiagram()) : null,
-            this.host.open ? b(tr("file.open"), tr("file.openHint"), () => this.open()) : null,
-            b(tr("file.save"), tr("file.saveHint"), () => this.save(false)),
-            this.host.saveAs !== false ? b(tr("file.saveAs"), tr("file.saveAsHint"), () => this.save(true)) : null,
-        ]
-        const exportButton = b(tr("file.exportMenu"), tr("file.exportHint"), () => this.menu(exportButton, [
+        const fileButton = b(tr("menu.file"), "", () => this.menu(fileButton, [
+            canNew ? [tr("file.new"), "", () => this.newDiagram()] : undefined,
+            this.host.open ? [tr("file.open"), "Ctrl+O", () => this.open()] : undefined,
+            [tr("file.save"), "Ctrl+S", () => this.save(false)],
+            this.host.saveAs !== false ? [tr("file.saveAs"), "Ctrl+Shift+S", () => this.save(true)] : undefined,
+            null,
             [tr("file.exportSvg"), "Ctrl+E", () => this.exportSvg()],
             [tr("file.exportPng"), "Ctrl+Alt+E", () => this.exportPng()],
             [tr("file.exportDrawio"), "Ctrl+Shift+E", () => this.exportDrawio()],
@@ -337,6 +334,10 @@ export class App {
             [tr("file.copyDrawio"), "Ctrl+C", () => this.copyButton()],
             [tr("file.copySheet"), "", () => this.copySheet()],
             [tr("file.paste"), "Ctrl+V", () => this.pasteButton()],
+        ].filter(i => i !== undefined)))
+        const editButton = b(tr("menu.edit"), "", () => this.menu(editButton, [
+            [tr("edit.undo"), "Ctrl+Z", () => this.run(() => ctl.undo()), !ctl.canUndo()],
+            [tr("edit.redo"), "Ctrl+Shift+Z", () => this.run(() => ctl.redo()), !ctl.canRedo()],
         ]))
         const center = (f) => () => { const c = view.viewCenter(); this.run(() => f(c)) }
         const addOf = (kind) => center(c => ctl.addDeviceOf(kind, c.x, c.y))
@@ -378,13 +379,12 @@ export class App {
         this.helpButton = b(tr("view.help"), tr("view.helpHint"), () => this.toggleHelp())
         // (Buttons the host leaves out are null.)
         const items = [
-            ...file, exportButton, sep(),
+            fileButton, editButton, sep(),
             // "+ Device" adds a plain device; the arrow beside it one of a type.
             b(tr("add.device"), tr("add.deviceHint"), center(c => ctl.addDevice(c.x, c.y)), { className: "sg-strong sg-split-main" }),
             addKind,
             b(tr("add.text"), tr("add.textHint"), center(c => ctl.addNote(c.x - 20, c.y - 10)), { className: "sg-strong" }),
             b(tr("add.point"), tr("add.pointHint"), center(c => ctl.addPoint(c.x, c.y)), { className: "sg-strong" }),
-            this.buttons.undo, this.buttons.redo,
             b(tr("edit.duplicate"), tr("edit.duplicateHint"), () => this.run(() => ctl.duplicate())),
             b(tr("edit.delete"), tr("edit.deleteHint"), () => this.run(() => ctl.deleteSelected())),
             sep(), this.layoutButton, sep(),
@@ -402,12 +402,12 @@ export class App {
     }
 
     // A dropdown menu under `anchor` (again: closes it): items are [label,
-    // shortcut, action], null (a line) or a text (a heading).
+    // shortcut, action, disabled], null (a line) or a text (a heading).
     menu(anchor, items) {
         if (this.openPopup && this.popupAnchor === anchor) { this.closePopup(); return }
         const m = h("div", { className: "sg-popup sg-menu" }, items.map(i => i === null ? h("hr") :
             typeof i === "string" ? h("div", { className: "sg-menu-head" }, i) :
-            h("button", { onclick: () => { close(); i[2]() } }, h("span", {}, i[0]), h("span", { className: "sg-key" }, i[1]))))
+            h("button", { disabled: !!i[3], onclick: () => { close(); i[2]() } }, h("span", {}, i[0]), h("span", { className: "sg-key" }, i[1]))))
         this.popup(anchor, m)
         const close = () => this.closePopup()
     }
@@ -577,10 +577,51 @@ export class App {
         this.panel.el.hidden = !on
         this.panelButton.classList.toggle("sg-on", on)
         this.handle.textContent = on ? "▸" : "◂"
-        this.handle.title = tr(on ? "view.hidePanel" : "view.showPanel")
+        this.handle.title = on ? tr("view.hidePanel") + "\n" + tr("view.resizePanel") : tr("view.showPanel")
+        this.handle.classList.toggle("sg-resize", on)
     }
 
     togglePanel() { this.setPanelVisible(!this.prefs.get("panelVisible")) }
+
+    setPanelWidth(width) {
+        const w = Math.max(PANEL_MIN, Math.round(width))
+        this.prefs.set("panelWidth", w)
+        this.panel.el.style.flexBasis = w + "px"
+    }
+
+    panelMaxWidth() {
+        const el = this.panel.el
+        el.classList.add("sg-measure")
+        const needed = Math.ceil(el.getBoundingClientRect().width)
+        el.classList.remove("sg-measure")
+        return Math.max(PANEL_WIDTH, needed)
+    }
+
+    resizablePanel() {
+        if (this.prefs.get("panelWidth")) this.setPanelWidth(this.prefs.get("panelWidth"))
+        let drag = null
+        this.handle.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return
+            this.handle.setPointerCapture(e.pointerId)
+            drag = { x: e.clientX, width: this.panel.el.getBoundingClientRect().width, max: null, moved: false }
+        })
+        this.handle.addEventListener("pointermove", (e) => {
+            if (!drag || !this.prefs.get("panelVisible")) return
+            const dx = drag.x - e.clientX
+            if (!drag.moved && Math.abs(dx) < 4) return
+            if (!drag.moved) { drag.moved = true; drag.max = this.panelMaxWidth() }
+            this.setPanelWidth(Math.min(drag.max, drag.width + dx))
+        })
+        const end = (e, click) => {
+            if (!drag) return
+            const moved = drag.moved
+            drag = null
+            if (this.handle.hasPointerCapture(e.pointerId)) this.handle.releasePointerCapture(e.pointerId)
+            if (click && !moved) this.togglePanel()
+        }
+        this.handle.addEventListener("pointerup", (e) => end(e, true))
+        this.handle.addEventListener("pointercancel", (e) => end(e, false))
+    }
 
     setHelpVisible(on) {
         this.helpVisible = on
