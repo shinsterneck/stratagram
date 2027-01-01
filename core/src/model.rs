@@ -2219,6 +2219,42 @@ impl Diagram {
         id
     }
 
+    /// The layers not shown, themselves or through a layer they are under:
+    /// [`Diagram::layer_visible`] for all of them at once, for checking
+    /// many items.
+    pub fn hidden_layers(&self) -> std::collections::HashSet<Id> {
+        let by_id: std::collections::HashMap<Id, &Layer> = self.layers.iter().rev().map(|l| (l.id, l)).collect();
+        let mut hidden = std::collections::HashSet::new();
+        for l in &self.layers {
+            let mut shown = by_id.get(&l.id).is_none_or(|x| x.visible);
+            let mut seen = vec![];
+            let mut at = by_id.get(&l.id).map_or(0, |x| x.parent);
+            while shown && at != 0 && !seen.contains(&at) && at != l.id {
+                seen.push(at);
+                match by_id.get(&at) {
+                    Some(p) => {
+                        shown = p.visible;
+                        at = p.parent;
+                    }
+                    None => at = 0,
+                }
+            }
+            if !shown {
+                hidden.insert(l.id);
+            }
+        }
+        hidden
+    }
+
+    /// [`Diagram::link_visible`] with the [`Diagram::hidden_layers`].
+    pub fn link_shown(&self, hidden: &std::collections::HashSet<Id>, l: &Link) -> bool {
+        let end_shown = |ep: Endpoint| match ep.is_point() {
+            true => self.point(ep.owner()).is_some_and(|p| !hidden.contains(&p.layer)),
+            false => self.device(ep.owner()).is_some_and(|d| !hidden.contains(&d.layer)),
+        };
+        !hidden.contains(&l.layer) && end_shown(l.from) && end_shown(l.to)
+    }
+
     /// Shown: the layer, and every layer it is under.
     pub fn layer_visible(&self, id: Id) -> bool {
         self.layer(id).is_none_or(|l| l.visible) && self.layer_ancestors(id).iter().all(|a| self.layer(*a).is_none_or(|l| l.visible))
@@ -2291,9 +2327,10 @@ impl Diagram {
         }
         // A line standing in for hidden devices is routed afresh: clear of
         // what is shown (its first cable's routing may now cross a device).
+        let mut stretches = crate::geom::Stretches::of(&d);
         for i in d.links.len() - n_through..d.links.len() {
             let obstacles = crate::geom::link_obstacles(&d, &d.links[i]);
-            crate::geom::route_clear_of(&mut d, i, &obstacles);
+            crate::geom::route_clear_in(&mut d, i, &obstacles, &mut stretches);
         }
         d
     }

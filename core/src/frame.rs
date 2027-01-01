@@ -67,7 +67,8 @@ pub struct Info {
 /// count.
 pub fn content_bounds(doc: &Diagram) -> Option<Rect> {
     let doc = doc.visible_only();
-    let lines = doc.links.iter().filter_map(|l| geom::link_route(&doc, l)).flatten().map(|p| Rect { x: p.x, y: p.y, w: 0.0, h: 0.0 });
+    let stretches = geom::Stretches::of(&doc);
+    let lines = (0..doc.links.len()).filter_map(|i| geom::link_route_in(&doc, i, &stretches)).flatten().map(|p| Rect { x: p.x, y: p.y, w: 0.0, h: 0.0 });
     // Layer backgrounds and every label count too: the frame goes around
     // them.
     let backgrounds = doc.layer_backgrounds().into_iter().map(|(_, r, _)| r);

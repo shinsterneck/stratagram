@@ -97,9 +97,10 @@ fn export_in(doc: &Diagram, file: &str, lang: crate::i18n::Language) -> String {
     let spots = geom::label_spots(doc);
     // Back to front in stacking order.
     let dirs = geom::port_link_dirs(doc);
+    let stretches = geom::Stretches::of(doc);
     for it in doc.z_order() {
         match it {
-            Item::Link(i) => link(&mut s, doc, &doc.links[i], &spots),
+            Item::Link(i) => link(&mut s, doc, &doc.links[i], geom::link_route_in(doc, i, &stretches), &spots),
             // Items deeper in (deep zoom) are drawn at full size in a group
             // scaled down around their corner, like on screen.
             Item::Device(i) => {
@@ -223,8 +224,8 @@ fn frame_prim(s: &mut String, p: &crate::frame::Prim) {
     }
 }
 
-fn link(s: &mut String, doc: &Diagram, l: &Link, spots: &HashMap<Id, (Pt, f64)>) {
-    let Some(route) = geom::link_route(doc, l) else { return };
+fn link(s: &mut String, doc: &Diagram, l: &Link, route: Option<Vec<Pt>>, spots: &HashMap<Id, (Pt, f64)>) {
+    let Some(route) = route else { return };
     // A bent line runs on through its joints: no ends there, and its bands
     // go once along the whole of it, with the piece drawn first.
     let open = (!geom::is_joint(doc, l.from), !geom::is_joint(doc, l.to));

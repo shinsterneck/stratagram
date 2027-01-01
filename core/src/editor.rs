@@ -3486,24 +3486,26 @@ impl Editor {
     fn untangle(&mut self, ids: &[Id]) -> usize {
         // Lines through devices weigh far more than lines crossing lines.
         const THROUGH: usize = 1000;
-        let route = |doc: &Diagram, i: usize| -> Option<Vec<Pt>> {
-            let l = &doc.links[i];
-            if doc.link_visible(l) { geom::link_route(doc, l) } else { None }
+        let route = |doc: &Diagram, st: &geom::Stretches, i: usize| -> Option<Vec<Pt>> {
+            if doc.link_visible(&doc.links[i]) { geom::link_route_in(doc, i, st) } else { None }
         };
-        let all_routes = |doc: &Diagram| -> Vec<Option<Vec<Pt>>> { (0..doc.links.len()).map(|i| route(doc, i)).collect() };
+        let all_routes = |doc: &Diagram, st: &geom::Stretches| -> Vec<Option<Vec<Pt>>> { (0..doc.links.len()).map(|i| route(doc, st, i)).collect() };
         // What the lines `set` cost: their crossings with each other (once)
         // and with all others, and lines through devices.
+        let hidden = self.doc.hidden_layers();
         let cost = |doc: &Diagram, routes: &[Option<Vec<Pt>>], set: &[usize]| -> usize {
             let mut n = 0;
             for &i in set {
                 let Some(ri) = &routes[i] else { continue };
                 let li = &doc.links[i];
-                if geom::crosses(ri, &geom::link_obstacles(doc, li)) {
+                let bi = geom::route_box(ri);
+                let near: Vec<Rect> = geom::link_obstacles_with(doc, &hidden, li).into_iter().filter(|r| geom::boxes_near(r, &bi, 1.0)).collect();
+                if geom::crosses(ri, &near) {
                     n += THROUGH;
                 }
                 for (j, rj) in routes.iter().enumerate() {
                     let Some(rj) = rj else { continue };
-                    if j == i || set.contains(&j) && j < i {
+                    if j == i || set.contains(&j) && j < i || !geom::boxes_near(&bi, &geom::route_box(rj), 1.0) {
                         continue;
                     }
                     let lj = &doc.links[j];
@@ -3520,7 +3522,8 @@ impl Editor {
             let all: Vec<usize> = (0..doc.links.len()).collect();
             cost(doc, routes, &all) % THROUGH
         };
-        let mut routes = all_routes(&self.doc);
+        let mut st = geom::Stretches::of(&self.doc);
+        let mut routes = all_routes(&self.doc, &st);
         let before = crossings(&self.doc, &routes);
         let all: Vec<usize> = (0..self.doc.links.len()).collect();
         if cost(&self.doc, &routes, &all) == 0 {
@@ -3575,9 +3578,10 @@ impl Editor {
                             flip(&mut self.doc, *e);
                         }
                         self.doc.links[i].style.routing = r;
+                        st.refresh(&self.doc, &set);
                         let mut trial = routes.clone();
                         for &j in &set {
-                            trial[j] = route(&self.doc, j);
+                            trial[j] = route(&self.doc, &st, j);
                         }
                         let c = cost(&self.doc, &trial, &set);
                         if c < base && best.is_none_or(|b| c < b.0) {
@@ -3587,6 +3591,7 @@ impl Editor {
                             flip(&mut self.doc, *e);
                         }
                         self.doc.links[i].style.routing = own;
+                        st.refresh(&self.doc, &set);
                     }
                 }
                 if let Some((_, mask, r)) = best {
@@ -3596,7 +3601,11 @@ impl Editor {
                         }
                     }
                     self.doc.links[i].style.routing = r;
-                    routes = all_routes(&self.doc);
+                    let before = st.clone();
+                    st.refresh(&self.doc, &set);
+                    for j in before.alongside(&st, &set).into_iter().chain(set.iter().copied()) {
+                        routes[j] = route(&self.doc, &st, j);
+                    }
                     better = true;
                 }
             }
@@ -3636,14 +3645,19 @@ impl Editor {
                         continue;
                     }
                     let base = cost(&self.doc, &routes, &set);
+                    let before = st.clone();
                     self.doc.device_mut(a).unwrap().x = na;
                     self.doc.device_mut(b).unwrap().x = nb;
+                    st.refresh(&self.doc, &set);
                     let mut trial = routes.clone();
                     for &j in &set {
-                        trial[j] = route(&self.doc, j);
+                        trial[j] = route(&self.doc, &st, j);
                     }
                     if cost(&self.doc, &trial, &set) < base {
-                        routes = all_routes(&self.doc);
+                        let around = (0..self.doc.links.len()).filter(|&j| self.doc.links[j].style.routing == Routing::Around);
+                        for j in before.alongside(&st, &set).into_iter().chain(set.iter().copied()).chain(around) {
+                            routes[j] = route(&self.doc, &st, j);
+                        }
                         row.swap(k, k + 1);
                         row[k].0 = nb;
                         row[k + 1].0 = na;
@@ -3651,6 +3665,7 @@ impl Editor {
                     } else {
                         self.doc.device_mut(a).unwrap().x = ra.x;
                         self.doc.device_mut(b).unwrap().x = rb.x;
+                        st = before;
                     }
                 }
             }
@@ -3666,14 +3681,15 @@ impl Editor {
     /// orthogonal, else around objects. Returns how many lines changed.
     fn route_clear(&mut self, ids: &[Id]) -> usize {
         let mut changed = 0;
+        let mut stretches = geom::Stretches::of(&self.doc);
         for i in 0..self.doc.links.len() {
-            let obstacles = geom::link_obstacles(&self.doc, &self.doc.links[i]);
             let l = &self.doc.links[i];
             if !ids.contains(&l.from.owner()) && !ids.contains(&l.to.owner()) || !self.doc.link_visible(l) {
                 continue;
             }
             let own = l.style.routing;
-            changed += usize::from(geom::route_clear_of(&mut self.doc, i, &obstacles) != own);
+            let obstacles = geom::link_obstacles(&self.doc, l);
+            changed += usize::from(geom::route_clear_in(&mut self.doc, i, &obstacles, &mut stretches) != own);
         }
         changed
     }
@@ -4841,11 +4857,13 @@ impl Editor {
         let spots = geom::label_spots(doc);
         // Where each item comes in the stacking order (back to front).
         let z_rank: HashMap<Id, usize> = doc.z_order().into_iter().enumerate().map(|(i, it)| (doc.item_id(it), i)).collect();
+        let stretches = geom::Stretches::of(doc);
         let links: Vec<Value> = doc
             .links
             .iter()
-            .filter_map(|l| {
-                let route = geom::link_route(doc, l)?;
+            .enumerate()
+            .filter_map(|(i, l)| {
+                let route = geom::link_route_in(doc, i, &stretches)?;
                 link_slot.insert(l.id, link_slot.len());
                 // In deep zoom, lines of outer levels do not grow past 1.5x
                 // their look (or 3 px): no giant lines and arrows.

@@ -95,10 +95,16 @@ pub fn obstacles(d: &Diagram) -> Vec<Rect> {
 /// Obstacles for one link: like [`obstacles`], but without the devices
 /// its ends lie in, since a line from inside a container has to leave it.
 pub fn link_obstacles(d: &Diagram, l: &Link) -> Vec<Rect> {
+    link_obstacles_with(d, &d.hidden_layers(), l)
+}
+
+/// [`link_obstacles`] with the diagram's [`Diagram::hidden_layers`].
+pub fn link_obstacles_with(d: &Diagram, hidden: &std::collections::HashSet<Id>, l: &Link) -> Vec<Rect> {
     let mut skip = d.enclosing(l.from.owner());
     skip.extend(d.enclosing(l.to.owner()));
-    let devices = d.devices.iter().filter(|x| d.layer_visible(x.layer) && !skip.contains(&x.id)).map(|x| x.rect());
-    let notes = d.notes.iter().filter(|x| d.layer_visible(x.layer)).map(|x| x.rect());
+    let shown = |layer: Id| !hidden.contains(&layer);
+    let devices = d.devices.iter().filter(|x| shown(x.layer) && !skip.contains(&x.id)).map(|x| x.rect());
+    let notes = d.notes.iter().filter(|x| shown(x.layer)).map(|x| x.rect());
     devices.chain(notes).collect()
 }
 
@@ -133,6 +139,21 @@ pub fn segment_hits_rect(p: Pt, q: Pt, r: &Rect) -> bool {
 }
 
 /// Whether a route passes through any of `obstacles`.
+/// The box around the points of a route.
+pub fn route_box(route: &[Pt]) -> Rect {
+    let (mut lo, mut hi) = (Pt::new(f64::INFINITY, f64::INFINITY), Pt::new(f64::NEG_INFINITY, f64::NEG_INFINITY));
+    for p in route {
+        lo = Pt::new(lo.x.min(p.x), lo.y.min(p.y));
+        hi = Pt::new(hi.x.max(p.x), hi.y.max(p.y));
+    }
+    Rect { x: lo.x, y: lo.y, w: hi.x - lo.x, h: hi.y - lo.y }
+}
+
+/// Whether boxes `a` and `b` touch or come within `gap` of each other.
+pub fn boxes_near(a: &Rect, b: &Rect, gap: f64) -> bool {
+    a.x <= b.x + b.w + gap && b.x <= a.x + a.w + gap && a.y <= b.y + b.h + gap && b.y <= a.y + a.h + gap
+}
+
 pub fn crosses(route: &[Pt], obstacles: &[Rect]) -> bool {
     route.windows(2).any(|w| obstacles.iter().any(|r| segment_hits_rect(w[0], w[1], r)))
 }
@@ -183,17 +204,25 @@ pub fn route_crossings(p: &[Pt], q: &[Pt]) -> usize {
 /// them (an orthogonal line stays orthogonal, around if need be).
 /// Returns the routing it gets.
 pub fn route_clear_of(d: &mut Diagram, i: usize, obstacles: &[Rect]) -> Routing {
+    let mut stretches = Stretches::of(d);
+    route_clear_in(d, i, obstacles, &mut stretches)
+}
+
+/// [`route_clear_of`] with the `stretches` of all of `d`'s links, brought
+/// up to date with the routing line `i` gets.
+pub fn route_clear_in(d: &mut Diagram, i: usize, obstacles: &[Rect], stretches: &mut Stretches) -> Routing {
     let own = d.links[i].style.routing;
     let tries: &[Routing] = if own == Routing::Orthogonal { &[Routing::Orthogonal] } else { &[own, Routing::Straight, Routing::Orthogonal] };
     let mut pick = Routing::Around;
     for &r in tries {
         d.links[i].style.routing = r;
-        if link_route(d, &d.links[i]).is_some_and(|pts| !crosses(&pts, obstacles)) {
+        if link_route_in(d, i, stretches).is_some_and(|pts| !crosses(&pts, obstacles)) {
             pick = r;
             break;
         }
     }
     d.links[i].style.routing = pick;
+    stretches.refresh(d, &[i]);
     pick
 }
 
@@ -205,8 +234,79 @@ pub fn route_around(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: &[Rect]
     route_around_scaled(a, side_a, b, side_b, obstacles, 1.0)
 }
 
-/// [`route_around`] for a link drawn at `scale`.
+/// [`route_around`] for a link drawn at `scale`. The way is first looked
+/// for near the two ends, within a window around them that grows while
+/// there is none, up to one that holds every obstacle: on a large diagram
+/// a line then steers among the objects near it, not all of them.
 pub fn route_around_scaled(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: &[Rect], scale: f64) -> Option<Vec<Pt>> {
+    let a1 = a.add(side_a.normal().scale(STUB * scale));
+    let b1 = b.add(side_b.normal().scale(STUB * scale));
+    let all = obstacles.iter().fold(None::<Rect>, |u, r| Some(u.map_or(*r, |u| u.union(r))));
+    let ends = Rect { x: a1.x.min(b1.x), y: a1.y.min(b1.y), w: (a1.x - b1.x).abs(), h: (a1.y - b1.y).abs() };
+    let mut margin = (ROUTE_WINDOW * scale).max(ends.w.max(ends.h) / 2.0);
+    loop {
+        let window = ends.inflate(margin);
+        let covers = all.is_none_or(|u| {
+            let u = u.inflate(CLEARANCE * scale + 1.0);
+            u.x >= window.x && u.y >= window.y && u.x + u.w <= window.x + window.w && u.y + u.h <= window.y + window.h
+        });
+        if covers {
+            return search_remembered(a, side_a, b, side_b, obstacles, scale, None);
+        }
+        let near: Vec<Rect> = obstacles
+            .iter()
+            .filter(|r| {
+                let r = r.inflate(CLEARANCE * scale + 1.0);
+                r.x < window.x + window.w && r.x + r.w > window.x && r.y < window.y + window.h && r.y + r.h > window.y
+            })
+            .copied()
+            .collect();
+        if let Some(route) = search_remembered(a, side_a, b, side_b, &near, scale, Some(window)) {
+            return Some(route);
+        }
+        margin *= 3.0;
+    }
+}
+
+/// How far around its two ends a line first looks for a way around what
+/// is in it, at scale 1.
+const ROUTE_WINDOW: f64 = 400.0;
+
+thread_local! {
+    /// Routes found by [`search_around`], by everything they were found
+    /// from: a layout or the scene asks for the same ones over and over.
+    static SEARCHED: std::cell::RefCell<HashMap<Vec<u64>, Option<Vec<Pt>>>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// How many routes [`SEARCHED`] keeps before it starts afresh.
+const SEARCHED_MAX: usize = 20_000;
+
+/// [`search_around`], or what it gave before for the very same question.
+fn search_remembered(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: &[Rect], scale: f64, window: Option<Rect>) -> Option<Vec<Pt>> {
+    let side = |s: Side| s as u64;
+    let mut key = vec![a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits(), side(side_a), side(side_b), scale.to_bits()];
+    match window {
+        Some(w) => key.extend([1, w.x.to_bits(), w.y.to_bits(), w.w.to_bits(), w.h.to_bits()]),
+        None => key.push(0),
+    }
+    key.extend(obstacles.iter().flat_map(|r| [r.x.to_bits(), r.y.to_bits(), r.w.to_bits(), r.h.to_bits()]));
+    if let Some(found) = SEARCHED.with(|m| m.borrow().get(&key).cloned()) {
+        return found;
+    }
+    let found = search_around(a, side_a, b, side_b, obstacles, scale, window);
+    SEARCHED.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() >= SEARCHED_MAX {
+            m.clear();
+        }
+        m.insert(key, found.clone());
+    });
+    found
+}
+
+/// The search of [`route_around_scaled`] among `obstacles`, the route kept
+/// within `window` if given.
+fn search_around(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: &[Rect], scale: f64, window: Option<Rect>) -> Option<Vec<Pt>> {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
 
@@ -227,6 +327,11 @@ pub fn route_around_scaled(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: 
     }
     let lanes = |extra: [f64; 2], lo: fn(&Rect) -> f64, hi: fn(&Rect) -> f64| {
         let mut v: Vec<f64> = obs.iter().flat_map(|r| [lo(r), hi(r)]).chain(extra).collect();
+        if let Some(w) = &window {
+            let (min, max) = (lo(w), hi(w));
+            v.retain(|x| *x > min && *x < max);
+            v.extend([min, max]);
+        }
         v.sort_by(f64::total_cmp);
         v.dedup_by(|x, y| (*x - *y).abs() < 0.01);
         v
@@ -239,14 +344,9 @@ pub fn route_around_scaled(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: 
 
     // Lanes cover every obstacle edge, so a step between neighboring lanes
     // is either wholly inside an obstacle or wholly outside it.
-    let free = |x0: f64, y0: f64, x1: f64, y1: f64| {
-        !obs.iter().any(|r| {
-            let (lx, hx) = (x0.min(x1), x0.max(x1));
-            let (ly, hy) = (y0.min(y1), y0.max(y1));
-            lx < r.x + r.w - 0.01 && hx > r.x + 0.01 && ly < r.y + r.h - 0.01 && hy > r.y + 0.01
-                || (lx == hx && lx > r.x + 0.01 && lx < r.x + r.w - 0.01 && ly < r.y + r.h - 0.01 && hy > r.y + 0.01)
-                || (ly == hy && ly > r.y + 0.01 && ly < r.y + r.h - 0.01 && lx < r.x + r.w - 0.01 && hx > r.x + 0.01)
-        })
+    let (across, down) = blocked_steps(&obs, &xs, &ys);
+    let free = |x: usize, y: usize, x2: usize, y2: usize| {
+        if y == y2 { !across[y * (nx - 1) + x.min(x2)] } else { !down[x * (ny - 1) + y.min(y2)] }
     };
     // Directions: 0 right, 1 down, 2 left, 3 up.
     const STEP: [(isize, isize); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -287,7 +387,7 @@ pub fn route_around_scaled(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: 
                 continue; // no U-turns on the spot
             }
             let (Some(x2), Some(y2)) = (x.checked_add_signed(*dx), y.checked_add_signed(*dy)) else { continue };
-            if x2 >= nx || y2 >= ny || !free(xs[x], ys[y], xs[x2], ys[y2]) {
+            if x2 >= nx || y2 >= ny || !free(x, y, x2, y2) {
                 continue;
             }
             let step = (xs[x2] - xs[x]).abs() + (ys[y2] - ys[y]).abs();
@@ -315,6 +415,35 @@ pub fn route_around_scaled(a: Pt, side_a: Side, b: Pt, side_b: Side, obstacles: 
     pts.extend(path);
     pts.push(b);
     Some(simplify(pts))
+}
+
+/// Which steps between neighboring lanes run inside one of `obs`: along
+/// lane `ys[y]` from `xs[x]` to `xs[x + 1]` (in `across`, at
+/// `y * (xs.len() - 1) + x`), and along lane `xs[x]` from `ys[y]` to
+/// `ys[y + 1]` (in `down`, at `x * (ys.len() - 1) + y`). A step is inside
+/// an obstacle when its lane runs strictly within the obstacle and the
+/// step overlaps it.
+fn blocked_steps(obs: &[Rect], xs: &[f64], ys: &[f64]) -> (Vec<bool>, Vec<bool>) {
+    let (nx, ny) = (xs.len(), ys.len());
+    let mut across = vec![false; nx.saturating_sub(1) * ny];
+    let mut down = vec![false; nx * ny.saturating_sub(1)];
+    let within = |v: &[f64], lo: f64, hi: f64| v.partition_point(|x| *x <= lo + 0.01)..v.partition_point(|x| *x < hi - 0.01);
+    let overlapping = |v: &[f64], lo: f64, hi: f64| {
+        v.partition_point(|x| *x <= lo + 0.01).max(1) - 1..v.partition_point(|x| *x < hi - 0.01).min(v.len().saturating_sub(1))
+    };
+    for r in obs {
+        for y in within(ys, r.y, r.y + r.h) {
+            for x in overlapping(xs, r.x, r.x + r.w) {
+                across[y * (nx - 1) + x] = true;
+            }
+        }
+        for x in within(xs, r.x, r.x + r.w) {
+            for y in overlapping(ys, r.y, r.y + r.h) {
+                down[x * (ny - 1) + y] = true;
+            }
+        }
+    }
+    (across, down)
 }
 
 /// Where a stored link starts and ends, and which way it leaves each end.
@@ -370,16 +499,26 @@ fn stretch(l: &Link, a: Pt, sa: Side, b: Pt, sb: Side) -> Option<Stretch> {
 /// at the same place, each get a lane of their own: where the stretch of
 /// `l` goes. None when it has no such stretch, or no other line shares it.
 fn lane(d: &Diagram, l: &Link, own: &Stretch) -> Option<f64> {
-    let overlaps = |s: &Stretch| s.across == own.across && (s.mid - own.mid).abs() < 1.0 && s.lo < own.hi - 0.5 && own.lo < s.hi - 0.5;
-    let mut group: Vec<(f64, Id)> = d
+    let group: Vec<(f64, Id)> = d
         .links
         .iter()
         .filter(|m| m.id != l.id && m.style.routing == Routing::Orthogonal && d.link_visible(m))
         .filter_map(|m| {
             let (a, sa, b, sb) = link_ends(d, m)?;
-            stretch(m, a, sa, b, sb).filter(overlaps).map(|s| (s.order, m.id))
+            stretch(m, a, sa, b, sb).filter(|s| side_by_side(s, own)).map(|s| (s.order, m.id))
         })
         .collect();
+    lane_among(l, own, group)
+}
+
+/// Whether the stretch `s` runs alongside `own`, sharing its lanes.
+fn side_by_side(s: &Stretch, own: &Stretch) -> bool {
+    s.across == own.across && (s.mid - own.mid).abs() < 1.0 && s.lo < own.hi - 0.5 && own.lo < s.hi - 0.5
+}
+
+/// The lane of link `l` with the stretch `own` among the `group` of
+/// others alongside it (their order and id): None if there are none.
+fn lane_among(l: &Link, own: &Stretch, mut group: Vec<(f64, Id)>) -> Option<f64> {
     if group.is_empty() {
         return None;
     }
@@ -392,20 +531,94 @@ fn lane(d: &Diagram, l: &Link, own: &Stretch) -> Option<f64> {
     Some(own.mid + (k - (n - 1.0) / 2.0) * gap)
 }
 
+/// The stretches of all of a diagram's links, by their index: what the
+/// lanes of lines running side by side are worked out from. Routing many
+/// links with it ([`link_route_in`]) spares finding those of all the
+/// others again for each one.
+#[derive(Clone)]
+pub struct Stretches(Vec<Option<(Stretch, bool)>>, std::collections::HashSet<Id>);
+
+impl Stretches {
+    /// Those of all the links of `d`.
+    pub fn of(d: &Diagram) -> Stretches {
+        let hidden = d.hidden_layers();
+        Stretches((0..d.links.len()).map(|i| Self::entry(d, &hidden, i)).collect(), hidden)
+    }
+
+    /// The diagram's [`Diagram::hidden_layers`], as they were when these
+    /// were found (the layers shown stay the same while they are used).
+    pub fn hidden(&self) -> &std::collections::HashSet<Id> {
+        &self.1
+    }
+
+    /// Those of the links `changed` found again, after they or their
+    /// devices moved or changed their routing.
+    pub fn refresh(&mut self, d: &Diagram, changed: &[usize]) {
+        for &i in changed {
+            self.0[i] = Self::entry(d, &self.1, i);
+        }
+    }
+
+    /// The links whose lane may differ between these stretches and those
+    /// `after` the links `changed` changed: those running alongside one
+    /// of them, before or after.
+    pub fn alongside(&self, after: &Stretches, changed: &[usize]) -> Vec<usize> {
+        let moved: Vec<Stretch> = changed.iter().flat_map(|&i| [self.0[i], after.0[i]]).flatten().map(|(s, _)| s).collect();
+        (0..after.0.len())
+            .filter(|&j| [self.0[j], after.0[j]].iter().flatten().any(|(s, _)| moved.iter().any(|m| side_by_side(s, m))))
+            .collect()
+    }
+
+    /// Link `i`'s stretch, and whether it takes a lane beside others
+    /// (shown).
+    fn entry(d: &Diagram, hidden: &std::collections::HashSet<Id>, i: usize) -> Option<(Stretch, bool)> {
+        let m = &d.links[i];
+        let (a, sa, b, sb) = link_ends(d, m)?;
+        stretch(m, a, sa, b, sb).map(|s| (s, d.link_shown(hidden, m)))
+    }
+
+    /// As [`lane`] for link `i` of `d`.
+    fn lane(&self, d: &Diagram, i: usize, own: &Stretch) -> Option<f64> {
+        let group: Vec<(f64, Id)> = self
+            .0
+            .iter()
+            .enumerate()
+            .filter_map(|(j, e)| match e {
+                Some((s, true)) if j != i && side_by_side(s, own) => Some((s.order, d.links[j].id)),
+                _ => None,
+            })
+            .collect();
+        lane_among(&d.links[i], own, group)
+    }
+}
+
 /// Space between lines running side by side in lanes.
 pub const LANE_GAP: f64 = 10.0;
 
 /// Full untrimmed route of a stored link.
 pub fn link_route(d: &Diagram, l: &Link) -> Option<Vec<Pt>> {
+    route_with(d, l, |own| lane(d, l, own), || link_obstacles(d, l))
+}
+
+/// [`link_route`] of link `i` of `d`, with the lanes found from the
+/// `stretches` of all its links.
+pub fn link_route_in(d: &Diagram, i: usize, stretches: &Stretches) -> Option<Vec<Pt>> {
+    let l = &d.links[i];
+    route_with(d, l, |own| stretches.lane(d, i, own), || link_obstacles_with(d, stretches.hidden(), l))
+}
+
+/// The route of link `l`, its stretch put in the lane that `lane` gives,
+/// around the `obstacles` it would run through.
+fn route_with(d: &Diagram, l: &Link, lane: impl Fn(&Stretch) -> Option<f64>, obstacles: impl Fn() -> Vec<Rect>) -> Option<Vec<Pt>> {
     let (a, sa, b, sb) = link_ends(d, l)?;
     if let Some(own) = stretch(l, a, sa, b, sb) {
-        let mid = lane(d, l, &own);
+        let mid = lane(&own);
         return Some(route_through(a, sa, b, Some(sb), l.style.routing, l.scale, mid));
     }
     if l.style.routing == Routing::Around {
         // Its own devices count too, so the line never doubles back
         // through them; with no way around, fall back to orthogonal.
-        if let Some(r) = route_around_scaled(a, sa, b, sb, &link_obstacles(d, l), l.scale) {
+        if let Some(r) = route_around_scaled(a, sa, b, sb, &obstacles(), l.scale) {
             return Some(r);
         }
     }
@@ -579,12 +792,14 @@ pub fn label_spots(d: &Diagram) -> HashMap<Id, (Pt, f64)> {
     const TRIES: [f64; 11] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.35, 0.65, 0.25, 0.75];
     // Labels placed by hand first, where they were put; the others make
     // room for them.
-    let mut links: Vec<&Link> = d.links.iter().filter(|l| d.link_visible(l)).collect();
-    links.sort_by_key(|l| (l.label_at.is_none(), l.id));
+    let mut links: Vec<(usize, &Link)> = d.links.iter().enumerate().filter(|(_, l)| d.link_visible(l)).collect();
+    links.sort_by_key(|(_, l)| (l.label_at.is_none(), l.id));
+    let stretches = Stretches::of(d);
     let mut placed: Vec<Rect> = vec![];
     let mut out = HashMap::new();
-    for l in links {
-        let (Some((w, h)), Some(route)) = (label_box_in(d, l), link_route(d, l)) else { continue };
+    for (i, l) in links {
+        let Some((w, h)) = label_box_in(d, l) else { continue };
+        let Some(route) = link_route_in(d, i, &stretches) else { continue };
         let total: f64 = route.windows(2).map(|s| s[0].dist(s[1])).sum();
         let at = |t: f64| {
             let p = point_along(&route, t);
@@ -992,8 +1207,9 @@ pub fn label_rects(d: &Diagram) -> Vec<Rect> {
 /// Directions in which links leave each port.
 pub fn port_link_dirs(d: &Diagram) -> std::collections::HashMap<Id, Vec<Pt>> {
     let mut m: std::collections::HashMap<Id, Vec<Pt>> = std::collections::HashMap::new();
-    for l in &d.links {
-        let Some(pts) = link_route(d, l) else { continue };
+    let stretches = Stretches::of(d);
+    for (i, l) in d.links.iter().enumerate() {
+        let Some(pts) = link_route_in(d, i, &stretches) else { continue };
         let n = pts.len();
         if n < 2 {
             continue;

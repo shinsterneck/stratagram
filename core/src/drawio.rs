@@ -279,9 +279,9 @@ fn device(out: &mut String, ctx: &Ctx, d: &Device, lang: crate::i18n::Language) 
     }
 }
 
-fn link(out: &mut String, ctx: &Ctx, l: &Link) {
+fn link(out: &mut String, ctx: &Ctx, l: &Link, route: Option<Vec<Pt>>) {
     let Ctx { doc, ox, oy, dirs, label_end, .. } = *ctx;
-    let Some(route) = geom::link_route(doc, l) else { return };
+    let Some(route) = route else { return };
     let st = &l.style;
     // A bent line runs on through its joints: no arrowheads there.
     let (end, end_fill) = arrow_style(if geom::is_joint(doc, l.to) { Head::None } else { st.head_end });
@@ -526,10 +526,11 @@ fn cells(doc: &Diagram, flat: bool, file: &str, lang: crate::i18n::Language) -> 
     }
     let spots = geom::label_spots(doc);
     let ctx = Ctx { doc, ox, oy, dirs: &dirs, label_end: &label_end, flat, spots: &spots };
+    let stretches = geom::Stretches::of(doc);
     for it in doc.z_order() {
         match it {
             Item::Device(i) => device(&mut cells, &ctx, &doc.devices[i], lang),
-            Item::Link(i) => link(&mut cells, &ctx, &doc.links[i]),
+            Item::Link(i) => link(&mut cells, &ctx, &doc.links[i], geom::link_route_in(doc, i, &stretches)),
             Item::Note(i) => note(&mut cells, &ctx, &doc.notes[i]),
             // Connection points only exist as loose edge ends; their labels
             // are text.
