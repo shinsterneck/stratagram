@@ -164,7 +164,7 @@
         <ul>
           <li><b>Cabling stays end to end</b>: hide the patch panels and each device's line goes straight to the switch port it is patched to.</li>
           <li><b>Backgrounds</b> group a layer's items; layer names can show on their devices.</li>
-          <li><b>Sheets</b> hold several pages in one file.</li>
+          <li><b>Sheets</b> hold several pages in one file, and can share layers.</li>
         </ul>
       </div>
       <div>
@@ -299,6 +299,33 @@
         <figure class="shot de"><a href="shots/lang-de.png"><img src="shots/lang-de.png" width="1000" height="732" loading="lazy" alt="The same part in German: WLAN-CONTROLLER under the controller, and the legend lists Verbindung, 802.1Q-Trunk, L3 geroutet and L2 geswitcht"></a></figure>
         <figure class="shot ja"><a href="shots/lang-ja.png"><img src="shots/lang-ja.png" width="1000" height="732" loading="lazy" alt="The same part in Japanese: スイッチ, ロードバランサー, WLAN コントローラー, クライアント and アクセスポイント under the devices, and a Japanese legend; the device names stay as typed"></a></figure>
         <figure class="shot zh"><a href="shots/lang-zh-CN.png"><img src="shots/lang-zh-CN.png" width="1000" height="732" loading="lazy" alt="The same part in Simplified Chinese: Chinese type names under the devices and a Chinese legend; the device names stay as typed"></a></figure>
+      </div>
+    </article>
+
+    <article class="feature flip">
+      <div class="text">
+        <p class="kicker">Shared layers</p>
+        <h2>One network, every stage of the upgrade.</h2>
+        <p class="section-lead">Share a layer between sheets and it is the same on all of them: the WAN edge on one
+          layer, and a sheet for today, one for each migration step and one for the target. Change a firewall
+          on any sheet and every sheet shows it; what differs between them stays on each sheet's own layers.</p>
+        <ul>
+          <li><b>Share…</b> in the layers panel lists the other sheets' layers: pick one and it comes with its sub-layers and everything on them.</li>
+          <li><b>Each sheet decides</b> whether it shows, hides or locks a shared layer, and where it sits among its own.</li>
+          <li><b>Lines across</b>: a sheet's own devices connect to shared ones, and the line stays on that sheet.</li>
+          <li><b>Split off any time</b>: make a shared layer a sheet's own again, and the other sheets keep theirs.</li>
+        </ul>
+        <p><a href="editor/#file=../examples/berlin-upgrade.stratagram">Open the example</a>: Berlin HQ today and after the upgrade, sharing the layer Network.</p>
+      </div>
+      <div>
+        <div class="pair">
+          <figure class="shot"><a href="shots/shared-0.png"><img src="shots/shared-0.png" width="760" height="610" loading="lazy" alt="The sheet Today: the firewall fw-02 above the server room, where core-sw-02 connects three servers"></a></figure>
+          <figure class="shot"><a href="shots/shared-1.png"><img src="shots/shared-1.png" width="760" height="610" loading="lazy" alt="The sheet After the upgrade: the same firewall and WAN lines from the shared layer, and a server room with a wider core-sw-02 and a fourth server, esx-04"></a></figure>
+        </div>
+        <div class="pair" style="margin-top:8px">
+          <p class="caption" style="margin:0">Sheet "Today"</p>
+          <p class="caption" style="margin:0">Sheet "After the upgrade"</p>
+        </div>
       </div>
     </article>
 

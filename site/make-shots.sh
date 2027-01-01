@@ -42,3 +42,16 @@ for lang in en de ja zh-CN; do
     $bin --lang "$lang" --export-png examples/berlin-hq.stratagram "shots/lang-$lang.png" 2
     magick "shots/lang-$lang.png" -crop 1480x1084+0+780 +repage -resize 1000x "shots/lang-$lang.png"
 done
+# berlin-upgrade's two sheets, which share the layer Network: each cropped
+# to the firewall and the server room.
+for sheet in 0 1; do
+    tmp=$(mktemp --suffix=.stratagram)
+    python3 -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+s = d if sys.argv[2] == "0" else {"format": d["format"], "version": d["version"], **d["sheets"][0]}
+s.pop("sheets", None)
+json.dump(s, open(sys.argv[3], "w"))' examples/berlin-upgrade.stratagram "$sheet" "$tmp"
+    $bin --export-png "$tmp" "shots/shared-$sheet.png" 2
+    rm -f "$tmp"
+    magick "shots/shared-$sheet.png" -gravity NorthEast -crop 1320x1060+40+400 +repage -resize 760x "shots/shared-$sheet.png"
+done
