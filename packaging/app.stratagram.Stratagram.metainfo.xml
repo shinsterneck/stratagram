@@ -140,6 +140,11 @@
   </keywords>
 
   <releases>
+    <release version="1.7.0" date="2027-01-01">
+      <description>
+        <p>Layers can be shared between sheets: a shared layer holds the same items on every sheet that has it, and a change on one sheet shows on all of them, while each sheet keeps its own layers for what differs. Large diagrams, such as NetBox sites, are laid out and drawn much faster.</p>
+      </description>
+    </release>
     <release version="1.6.0" date="2027-01-01">
       <description>
         <p>The browser editor works with touch on phones and tablets: one finger moves the view or an item, two fingers zoom, a double-tap edits a name and a long press opens the context menu. On small screens the side panel slides over the canvas.</p>
