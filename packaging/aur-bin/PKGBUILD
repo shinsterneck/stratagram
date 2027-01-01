@@ -23,7 +23,7 @@ provides=("$_pkgname=$pkgver")
 conflicts=("$_pkgname")
 options=('!debug')
 source=("$_pkgname-$pkgver-linux-x86_64.tar.gz::https://github.com/shinsterneck/stratagram/releases/download/v$pkgver/$_pkgname-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('0f3d2fd25dd9d3bf713f80d2697017f8816d683f222cfe02c3214da9cea1aebc')
 
 package() {
   cd "$_pkgname-$pkgver-linux-x86_64"
