@@ -140,6 +140,11 @@
   </keywords>
 
   <releases>
+    <release version="1.6.0" date="2027-01-01">
+      <description>
+        <p>The browser editor works with touch on phones and tablets: one finger moves the view or an item, two fingers zoom, a double-tap edits a name and a long press opens the context menu. On small screens the side panel slides over the canvas.</p>
+      </description>
+    </release>
     <release version="1.5.0" date="2027-01-01">
       <description>
         <p>The editor in German and Japanese. File and Edit menus in the toolbar, and a side panel that can be resized up to the width its controls need.</p>
