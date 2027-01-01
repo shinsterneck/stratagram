@@ -508,7 +508,13 @@ export class App {
             document.addEventListener("keydown", escape, true)
         })
         // Keep it inside the app (long ones scroll).
-        el.style.maxHeight = Math.max(120, app.bottom - a.bottom - 12) + "px"
+        const below = app.bottom - a.bottom - 12, above = a.top - app.top - 12
+        if (el.scrollHeight > below && above > below) {
+            el.style.maxHeight = above + "px"
+            el.style.top = (a.top - app.top - 2 - Math.min(el.scrollHeight, above)) + "px"
+        } else {
+            el.style.maxHeight = Math.max(120, below) + "px"
+        }
         const r = el.getBoundingClientRect()
         if (r.right > app.right - 4) el.style.left = Math.max(4, app.right - app.left - r.width - 4) + "px"
     }

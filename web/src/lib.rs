@@ -297,6 +297,21 @@ impl Stratagram {
     pub fn set_layer_expanded(&mut self, id: f64, expanded: bool) {
         self.editor.set_layer_expanded(id as Id, expanded);
     }
+    /// Share layer `layer` of sheet `sheet` with the sheet in view.
+    #[wasm_bindgen(js_name = shareLayer)]
+    pub fn share_layer(&mut self, sheet: f64, layer: f64) -> bool {
+        self.editor.share_layer(sheet as usize, layer as Id)
+    }
+    /// Make a shared layer this sheet's own.
+    #[wasm_bindgen(js_name = unshareLayer)]
+    pub fn unshare_layer(&mut self, id: f64) -> bool {
+        self.editor.unshare_layer(id as Id)
+    }
+    /// The other sheets' layers, to share one with this sheet.
+    #[wasm_bindgen(js_name = shareableLayers)]
+    pub fn shareable_layers(&self) -> String {
+        self.editor.shareable_layers_json()
+    }
     #[wasm_bindgen(js_name = removeLayer)]
     pub fn remove_layer(&mut self, id: f64) -> bool {
         self.editor.remove_layer(id as Id)

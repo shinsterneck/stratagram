@@ -1045,6 +1045,11 @@ pub struct Layer {
     /// Stable role of an automatically created NetBox group, scoped to its parent.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub netbox_group: String,
+    /// Shared with the other sheets that have it (the same id, shared
+    /// there too): it holds the same items, with its sub-layers, on all of
+    /// them. Each sheet shows, hides and locks it on its own.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shared: bool,
 }
 
 impl Layer {
@@ -1066,6 +1071,7 @@ impl Layer {
             expanded: false,
             netbox_group: String::new(),
             source: String::new(),
+            shared: false,
         }
     }
 }
@@ -2058,6 +2064,190 @@ impl Diagram {
             self.layers.insert(at + k, x);
         }
         true
+    }
+
+    /// The layer `id` and all its sub-layers, at any depth: parents before
+    /// the layers under them.
+    pub fn layer_with_subs(&self, id: Id) -> Vec<Id> {
+        let mut out = vec![id];
+        let mut i = 0;
+        while i < out.len() {
+            let at = out[i];
+            for l in self.layers.iter().filter(|l| l.parent == at) {
+                if !out.contains(&l.id) {
+                    out.push(l.id);
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+
+    /// The shared layer that `id` is, or is under (see [`Layer::shared`]).
+    pub fn shared_layer_of(&self, id: Id) -> Option<Id> {
+        std::iter::once(id).chain(self.layer_ancestors(id)).find(|l| self.layer(*l).is_some_and(|x| x.shared))
+    }
+
+    /// The highest id in use, or handed out.
+    pub fn max_id(&self) -> Id {
+        let ports = self.devices.iter().flat_map(|d| d.ports.iter().map(|p| p.id));
+        let items = self.devices.iter().map(|d| d.id).chain(self.links.iter().map(|l| l.id)).chain(self.notes.iter().map(|n| n.id));
+        let all = items.chain(self.points.iter().map(|p| p.id)).chain(self.layers.iter().map(|l| l.id)).chain(ports);
+        all.max().unwrap_or(0).max(self.next_id.saturating_sub(1))
+    }
+
+    /// Hand out ids above `id` from now on (to keep them apart from those
+    /// of other sheets).
+    pub fn ids_above(&mut self, id: Id) {
+        self.next_id = self.next_id.max(id + 1);
+    }
+
+    /// The ids of the layer `top` with its sub-layers and of everything on
+    /// them: devices with their ports, lines, texts and points.
+    pub fn ids_on_layers(&self, top: Id) -> Vec<Id> {
+        let layers = self.layer_with_subs(top);
+        let on = |layer: Id| layers.contains(&layer);
+        let mut out = layers.clone();
+        for d in self.devices.iter().filter(|d| on(d.layer)) {
+            out.push(d.id);
+            out.extend(d.ports.iter().map(|p| p.id));
+        }
+        out.extend(self.links.iter().filter(|l| on(l.layer)).map(|l| l.id));
+        out.extend(self.notes.iter().filter(|n| on(n.layer)).map(|n| n.id));
+        out.extend(self.points.iter().filter(|p| on(p.layer)).map(|p| p.id));
+        out
+    }
+
+    /// Give ids anew by `map` (old to new), wherever they are used.
+    pub fn renumber(&mut self, map: &std::collections::HashMap<Id, Id>) {
+        let m = |id: &mut Id| {
+            if let Some(n) = map.get(id) {
+                *id = *n;
+            }
+        };
+        let end = |ep: &mut Endpoint| {
+            if let Some(n) = map.get(&ep.device) {
+                ep.device = *n;
+            }
+            if ep.port != 0
+                && let Some(n) = map.get(&ep.port)
+            {
+                ep.port = *n;
+            }
+        };
+        for l in &mut self.layers {
+            m(&mut l.id);
+            m(&mut l.parent);
+        }
+        for d in &mut self.devices {
+            m(&mut d.id);
+            m(&mut d.layer);
+            for p in &mut d.ports {
+                m(&mut p.id);
+                m(&mut p.layer);
+            }
+        }
+        for l in &mut self.links {
+            m(&mut l.id);
+            m(&mut l.layer);
+            end(&mut l.from);
+            end(&mut l.to);
+        }
+        for n in &mut self.notes {
+            m(&mut n.id);
+            m(&mut n.layer);
+        }
+        for p in &mut self.points {
+            m(&mut p.id);
+            m(&mut p.layer);
+        }
+        for t in &mut self.traces {
+            t.links.iter_mut().for_each(m);
+        }
+        m(&mut self.active_layer);
+        let top = map.values().copied().max().unwrap_or(0);
+        self.ids_above(top);
+    }
+
+    /// Bring the layers this sheet shares with `src` up to date with it:
+    /// those shared in both, with their sub-layers and everything on them.
+    /// Each sheet keeps whether it shows, locks or unfolds them, and where
+    /// the shared layer sits among its own. A line of a shared layer to
+    /// something only one of the two sheets has stays on that sheet.
+    pub fn sync_shared_from(&mut self, src: &Diagram) {
+        let tops: Vec<Id> = src.layers.iter().filter(|l| l.shared && self.layer(l.id).is_some_and(|x| x.shared)).map(|l| l.id).collect();
+        for top in tops {
+            let theirs = src.layer_with_subs(top);
+            let ours = self.layer_with_subs(top);
+            let both: Vec<Id> = ours.iter().chain(&theirs).copied().collect();
+            self.layers.retain(|l| l.id == top || !ours.contains(&l.id) || theirs.contains(&l.id));
+            for id in &theirs {
+                let Some(s) = src.layer(*id) else { continue };
+                match self.layers.iter_mut().find(|l| l.id == *id) {
+                    Some(l) => {
+                        let (visible, locked, expanded, parent) = (l.visible, l.locked, l.expanded, l.parent);
+                        *l = s.clone();
+                        (l.visible, l.locked, l.expanded) = (visible, locked, expanded);
+                        if *id == top {
+                            l.parent = parent;
+                        }
+                    }
+                    None => self.layers.push(s.clone()),
+                }
+            }
+            let taken: std::collections::HashSet<Id> = src.ids_on_layers(top).into_iter().collect();
+            let clash: Vec<Id> = self.id_layers().into_iter().filter(|(id, layer)| taken.contains(id) && !both.contains(layer)).map(|(id, _)| id).collect();
+            if !clash.is_empty() {
+                let mut clash = clash;
+                clash.sort_unstable();
+                let mut next = self.max_id().max(src.max_id());
+                let map: std::collections::HashMap<Id, Id> = clash.into_iter().map(|id| {
+                    next += 1;
+                    (id, next)
+                }).collect();
+                self.renumber(&map);
+            }
+            let on = |layer: Id| both.contains(&layer);
+            self.devices.retain(|d| !on(d.layer));
+            self.devices.extend(src.devices.iter().filter(|d| theirs.contains(&d.layer)).cloned());
+            self.notes.retain(|n| !on(n.layer));
+            self.notes.extend(src.notes.iter().filter(|n| theirs.contains(&n.layer)).cloned());
+            self.points.retain(|p| !on(p.layer));
+            self.points.extend(src.points.iter().filter(|p| theirs.contains(&p.layer)).cloned());
+            let in_src = |ep: Endpoint| src.endpoint_pos(ep).is_some();
+            self.links.retain(|l| !on(l.layer) || !(in_src(l.from) && in_src(l.to)));
+            let coming: Vec<Link> = src
+                .links
+                .iter()
+                .filter(|l| theirs.contains(&l.layer) && self.endpoint_pos(l.from).is_some() && self.endpoint_pos(l.to).is_some())
+                .filter(|l| !self.links.iter().any(|x| x.id == l.id))
+                .cloned()
+                .collect();
+            self.links.extend(coming);
+        }
+        let snapshot = self.clone();
+        self.links.retain(|l| snapshot.endpoint_pos(l.from).is_some() && snapshot.endpoint_pos(l.to).is_some());
+        let lines: std::collections::HashSet<Id> = self.links.iter().map(|l| l.id).collect();
+        self.traces.retain(|t| t.links.iter().all(|id| lines.contains(id)));
+        if self.layer(self.active_layer).is_none() {
+            self.active_layer = self.target_layer();
+        }
+        self.ids_above(src.max_id());
+    }
+
+    /// Every id in use, with the layer it is on: layers (themselves),
+    /// devices with their ports (the device's layer), lines, texts and
+    /// points.
+    fn id_layers(&self) -> std::collections::HashMap<Id, Id> {
+        let mut out: std::collections::HashMap<Id, Id> = self.layers.iter().map(|l| (l.id, l.id)).collect();
+        for d in &self.devices {
+            out.insert(d.id, d.layer);
+            out.extend(d.ports.iter().map(|p| (p.id, d.layer)));
+        }
+        out.extend(self.links.iter().map(|l| (l.id, l.layer)));
+        out.extend(self.notes.iter().map(|n| (n.id, n.layer)));
+        out.extend(self.points.iter().map(|p| (p.id, p.layer)));
+        out
     }
 
     /// The layers `id` is under, nearest first.

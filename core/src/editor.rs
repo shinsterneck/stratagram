@@ -3151,6 +3151,7 @@ impl Editor {
                 let mut n = l.clone();
                 n.id = self.doc.alloc_id();
                 n.parent = parent;
+                n.shared = false;
                 let id = n.id;
                 self.doc.layers.push(n);
                 id
@@ -4056,6 +4057,7 @@ impl Editor {
                        "children": doc.layers.iter().filter(|x| x.parent == l.id).count(),
                        "folded": above.iter().any(|a| doc.layer(*a).is_some_and(|p| !p.expanded)),
                        "shown": doc.layer_visible(l.id), "held": doc.layer_locked(l.id),
+                       "shared": l.shared, "shared_with": self.shared_with(l.id),
                        "path": doc.layer_path_in(l.id, self.language),
                        "background": l.background.as_ref().map(bg_json)})
             })
@@ -4345,10 +4347,12 @@ impl Editor {
 
     // Sheets
 
-    /// All sheets, the active one as it is now.
+    /// All sheets, the active one as it is now (and the layers it shares
+    /// brought up to date on the others).
     pub fn all_sheets(&self) -> Vec<Diagram> {
         let mut all = self.sheets.as_ref().clone();
         all[self.active_sheet] = self.doc.clone();
+        sync_sheets(&mut all, self.active_sheet);
         all
     }
 
@@ -4373,6 +4377,7 @@ impl Editor {
     fn take_sheets(&mut self) -> Vec<Diagram> {
         let mut all = Arc::unwrap_or_clone(std::mem::take(&mut self.sheets));
         all[self.active_sheet] = std::mem::take(&mut self.doc);
+        sync_sheets(&mut all, self.active_sheet);
         all
     }
 
@@ -4382,6 +4387,7 @@ impl Editor {
             all.push(Diagram::default());
         }
         let active = active.min(all.len() - 1);
+        align_ids(&mut all);
         self.doc = std::mem::take(&mut all[active]);
         self.sheets = Arc::new(all);
         self.active_sheet = active;
@@ -4429,6 +4435,133 @@ impl Editor {
             })
             .collect();
         serde_json::Value::Array(tabs).to_string()
+    }
+
+    /// Share layer `layer` of sheet `sheet` with the sheet in view: the
+    /// layer, its sub-layers and everything on them, the same on both from
+    /// now on, whichever sheet it is changed on. One undo step.
+    pub fn share_layer(&mut self, sheet: usize, layer: Id) -> bool {
+        if sheet == self.active_sheet || sheet >= self.sheet_count() {
+            return false;
+        }
+        let from = self.sheet_name(sheet);
+        let src = self.sheet(sheet);
+        let Some(l) = src.layer(layer) else { return false };
+        let name = l.display_name(self.language).to_string();
+        if l.frame.is_some() {
+            self.status = "The frame cannot be shared; each sheet has its own.".into();
+            return false;
+        }
+        if let Some(outer) = src.layer_ancestors(layer).into_iter().find(|a| src.layer(*a).is_some_and(|x| x.shared)) {
+            let outer = src.layer(outer).map(|x| x.display_name(self.language).to_string()).unwrap_or_default();
+            self.status = format!("The layer {name} is part of the shared layer {outer}; share that one.");
+            return false;
+        }
+        if src.layer_with_subs(layer).into_iter().skip(1).any(|id| src.layer(id).is_some_and(|x| x.shared)) {
+            self.status = format!("The layer {name} holds a shared layer; share that one on its own.");
+            return false;
+        }
+        if l.shared && self.doc.layer(layer).is_some_and(|x| x.shared) {
+            self.status = format!("The layer {name} is already on this sheet.");
+            return false;
+        }
+        self.push_undo(self.doc.clone());
+        self.touch();
+        self.last_edit = None;
+        let active = self.active_sheet;
+        let mut all = self.take_sheets();
+        let mut top = layer;
+        if all[sheet].layer(layer).is_some_and(|x| !x.shared) {
+            let mut next = all.iter().map(Diagram::max_id).max().unwrap_or(0);
+            let map: HashMap<Id, Id> = all[sheet]
+                .ids_on_layers(layer)
+                .into_iter()
+                .map(|id| {
+                    next += 1;
+                    (id, next)
+                })
+                .collect();
+            all[sheet].renumber(&map);
+            top = map[&layer];
+            if let Some(x) = all[sheet].layer_mut(top) {
+                x.shared = true;
+            }
+        }
+        let src = all[sheet].clone();
+        let here = &mut all[active];
+        if let Some(mut x) = src.layer(top).cloned() {
+            x.parent = 0;
+            here.layers.push(x);
+        }
+        here.sync_shared_from(&src);
+        here.active_layer = top;
+        self.set_sheets(all, active);
+        self.validate_selection();
+        self.status = format!("The layer {name} of {from} is now shared with this sheet: a change to it shows on both.");
+        true
+    }
+
+    /// Stop sharing layer `id` on the sheet in view: it stays here as a
+    /// layer of this sheet alone, and on the other sheets as it is. One
+    /// undo step.
+    pub fn unshare_layer(&mut self, id: Id) -> bool {
+        let Some(l) = self.doc.layer(id).filter(|l| l.shared) else { return false };
+        let name = l.display_name(self.language).to_string();
+        self.checkpoint();
+        let mut next = (0..self.sheet_count()).map(|i| self.sheet(i).max_id()).max().unwrap_or(0);
+        let map: HashMap<Id, Id> = self
+            .doc
+            .ids_on_layers(id)
+            .into_iter()
+            .map(|old| {
+                next += 1;
+                (old, next)
+            })
+            .collect();
+        self.doc.renumber(&map);
+        if let Some(l) = self.doc.layer_mut(map[&id]) {
+            l.shared = false;
+        }
+        self.selection = Selection::None;
+        self.status = format!("The layer {name} is now this sheet's own; the other sheets keep theirs.");
+        true
+    }
+
+    /// The other sheets that share layer `id` with the sheet in view, by
+    /// name.
+    pub fn shared_with(&self, id: Id) -> Vec<String> {
+        if !self.doc.layer(id).is_some_and(|l| l.shared) {
+            return vec![];
+        }
+        (0..self.sheet_count())
+            .filter(|&i| i != self.active_sheet && self.sheet(i).layer(id).is_some_and(|l| l.shared))
+            .map(|i| self.sheet_name(i))
+            .collect()
+    }
+
+    /// The layers of the other sheets, to share one with this sheet:
+    /// [{"sheet", "name", "layers": [{"id", "name", "depth", "here",
+    /// "inside"}]}], "here" if it is on this sheet already, "inside" if it
+    /// is part of a shared layer (that one is shared instead).
+    pub fn shareable_layers_json(&self) -> String {
+        let v: Vec<Value> = (0..self.sheet_count())
+            .filter(|&i| i != self.active_sheet)
+            .map(|i| {
+                let d = self.sheet(i);
+                let layers: Vec<Value> = d
+                    .layer_tree()
+                    .into_iter()
+                    .filter(|(l, _)| l.frame.is_none())
+                    .map(|(l, depth)| {
+                        let here = l.shared && self.doc.layer(l.id).is_some_and(|x| x.shared);
+                        let inside = d.layer_ancestors(l.id).iter().any(|a| d.layer(*a).is_some_and(|x| x.shared));
+                        json!({"id": l.id, "name": l.display_name(self.language), "depth": depth, "here": here, "inside": inside, "shared": l.shared})
+                    })
+                    .collect();
+                json!({"sheet": i, "name": self.sheet_name(i), "layers": layers})
+            })
+            .collect();
+        Value::Array(v).to_string()
     }
 
     /// Show sheet `i` (not an edit: nothing to undo).
@@ -5326,6 +5459,29 @@ impl Editor {
 /// The room a link's label needs along the line, across x and y: its box
 /// (the type's tag and the label, as drawn) plus the label margin on both
 /// sides. Nothing for a line without label or tag.
+/// Bring the layers that sheet `from` shares up to date on the other
+/// sheets of `all`, and keep new ids apart on all of them.
+fn sync_sheets(all: &mut [Diagram], from: usize) {
+    if all.len() > 1 && all[from].layers.iter().any(|l| l.shared) {
+        let src = all[from].clone();
+        for (i, d) in all.iter_mut().enumerate() {
+            if i != from {
+                d.sync_shared_from(&src);
+            }
+        }
+    }
+    align_ids(all);
+}
+
+/// New ids on every sheet of `all` above every id in use on any of them,
+/// so what one sheet adds never takes an id another sheet has.
+fn align_ids(all: &mut [Diagram]) {
+    let top = all.iter().map(Diagram::max_id).max().unwrap_or(0);
+    for d in all.iter_mut() {
+        d.ids_above(top);
+    }
+}
+
 fn netbox_options(json: &str, lang: crate::i18n::Language) -> Result<crate::netbox::Options, String> {
     if json.trim().is_empty() {
         return Ok(Default::default());
@@ -7567,6 +7723,102 @@ mod tests {
         // An older reader (or a paste) takes the first sheet.
         assert_eq!(Diagram::from_json(&json).unwrap().devices[0].kind, "router");
         assert_eq!(f.document_json(), json);
+    }
+
+    #[test]
+    fn a_layer_shared_between_sheets_is_the_same_on_both() {
+        let mut e = Editor::default();
+        let core = e.doc.layers[0].id;
+        let sw = e.add_device_of("switch", Pt::new(0.0, 0.0));
+        e.add_sheet();
+        let offer: Value = serde_json::from_str(&e.shareable_layers_json()).unwrap();
+        assert_eq!(offer[0]["sheet"], 0);
+        assert!(e.share_layer(0, core));
+        let shared = e.doc.active_layer;
+        assert!(e.doc.layer(shared).unwrap().shared);
+        assert_eq!(e.doc.devices.iter().filter(|d| d.layer == shared).count(), 1);
+        let sw = e.doc.devices.iter().find(|d| d.layer == shared).map(|d| d.id).unwrap_or(sw);
+        assert_eq!(e.shared_with(shared), ["Sheet 1"]);
+        assert!(!e.share_layer(0, shared), "already here");
+        e.doc.device_mut(sw).unwrap().name = "core-01".into();
+        e.add_device_of("router", Pt::new(200.0, 0.0));
+        e.switch_sheet(0);
+        assert_eq!(e.doc.device(sw).unwrap().name, "core-01");
+        assert_eq!(e.doc.devices.len(), 2, "the router came too");
+        e.doc.device_mut(sw).unwrap().x = 40.0;
+        e.switch_sheet(1);
+        assert_eq!(e.doc.device(sw).unwrap().x, 40.0);
+        let own = e.add_layer();
+        let fw = e.add_device_of("firewall", Pt::new(0.0, 200.0));
+        let pa = e.doc.add_port(sw, Side::Bottom, 0.5).unwrap();
+        let pb = e.doc.add_port(fw, Side::Top, 0.5).unwrap();
+        let line = e.doc.add_link(pa, pb, LinkStyle::default());
+        e.doc.links.iter_mut().find(|l| l.id == line).unwrap().layer = own;
+        e.switch_sheet(0);
+        assert!(e.doc.device(fw).is_none() && e.doc.link(line).is_none());
+        assert!(e.doc.device(sw).unwrap().port(pa.port).is_some(), "the port is on the shared switch");
+        e.switch_sheet(1);
+        assert!(e.doc.link(line).is_some());
+        e.set_layer_visible(shared, false);
+        e.switch_sheet(0);
+        assert!(e.doc.layer(shared).unwrap().visible);
+        let json = e.document_json();
+        let mut f = Editor::default();
+        f.load_json(&json, Path::new("x.stratagram")).unwrap();
+        f.switch_sheet(1);
+        assert_eq!(f.shared_with(shared), ["Sheet 1"]);
+        let id = f.add_device_of("server", Pt::new(400.0, 0.0));
+        f.switch_sheet(0);
+        assert!(f.doc.find_item(id).is_none(), "new ids stay apart from the other sheet's");
+        e.switch_sheet(1);
+        assert!(e.remove_layer(shared));
+        e.switch_sheet(0);
+        assert!(e.doc.layer(shared).is_some() && e.doc.device(sw).is_some());
+        e.undo();
+        assert_eq!(e.active_sheet(), 1);
+        assert!(e.doc.layer(shared).is_some());
+    }
+
+    #[test]
+    fn a_shared_layer_can_become_a_sheets_own_again() {
+        let mut e = Editor::default();
+        let core = e.doc.layers[0].id;
+        e.add_device_of("switch", Pt::new(0.0, 0.0));
+        e.add_sheet();
+        assert!(e.share_layer(0, core));
+        let shared = e.doc.active_layer;
+        assert!(e.unshare_layer(shared));
+        let own = e.doc.active_layer;
+        assert!(own != shared && !e.doc.layer(own).unwrap().shared);
+        e.doc.devices[0].name = "only-here".into();
+        e.switch_sheet(0);
+        assert_ne!(e.doc.devices[0].name, "only-here", "Sheet 1 keeps its own");
+        assert!(e.doc.layer(shared).unwrap().shared);
+        e.switch_sheet(1);
+        e.undo();
+        assert!(e.doc.layer(shared).is_some_and(|l| l.shared));
+    }
+
+    #[test]
+    fn sharing_undoes_in_one_step_and_refuses_what_cannot_be_shared() {
+        let mut e = Editor::default();
+        let core = e.doc.layers[0].id;
+        e.add_device_of("switch", Pt::new(0.0, 0.0));
+        let sub = e.add_sublayer().unwrap();
+        e.add_sheet();
+        let layers = e.doc.layers.len();
+        assert!(!e.share_layer(1, core), "not from the sheet itself");
+        assert!(e.share_layer(0, core));
+        assert_eq!(e.doc.layers.len(), layers + 2, "with its sub-layer");
+        e.undo();
+        assert_eq!(e.doc.layers.len(), layers);
+        e.switch_sheet(0);
+        assert!(e.doc.layers.iter().all(|l| !l.shared), "Sheet 1 as before");
+        assert!(e.doc.layer(core).is_some() && e.doc.layer(sub).is_some());
+        e.switch_sheet(1);
+        if let Some(frame) = e.sheet(0).frame_layer() {
+            assert!(!e.share_layer(0, frame));
+        }
     }
 
     #[test]

@@ -119,6 +119,10 @@ pub mod qobject {
         #[qinvokable]
         fn remove_layer(self: Pin<&mut DiagramController>, id: i32) -> bool;
         #[qinvokable]
+        fn share_layer(self: Pin<&mut DiagramController>, sheet: i32, layer: i32) -> bool;
+        #[qinvokable]
+        fn unshare_layer(self: Pin<&mut DiagramController>, id: i32) -> bool;
+        #[qinvokable]
         fn set_layer_visible(self: Pin<&mut DiagramController>, id: i32, visible: bool);
         #[qinvokable]
         fn set_layer_locked(self: Pin<&mut DiagramController>, id: i32, locked: bool);
@@ -196,6 +200,8 @@ pub mod qobject {
         fn version(self: &DiagramController) -> QString;
         #[qinvokable]
         fn kind_icon(self: &DiagramController, kind: &QString) -> QString;
+        #[qinvokable]
+        fn shareable_layers(self: &DiagramController) -> QString;
         #[qinvokable]
         fn config_path(self: &DiagramController) -> QString;
     }
@@ -557,6 +563,14 @@ impl qobject::DiagramController {
         self.edit(|e| e.remove_layer(id as Id))
     }
 
+    pub fn share_layer(self: Pin<&mut Self>, sheet: i32, layer: i32) -> bool {
+        self.edit(|e| e.share_layer(sheet.max(0) as usize, layer as Id))
+    }
+
+    pub fn unshare_layer(self: Pin<&mut Self>, id: i32) -> bool {
+        self.edit(|e| e.unshare_layer(id as Id))
+    }
+
     pub fn set_layer_visible(self: Pin<&mut Self>, id: i32, visible: bool) {
         self.edit(|e| e.set_layer_visible(id as Id, visible));
     }
@@ -810,6 +824,10 @@ impl qobject::DiagramController {
 
     pub fn kind_icon(&self, kind: &QString) -> QString {
         QString::from(&crate::svg::kind_icon_url(&kind.to_string()))
+    }
+
+    pub fn shareable_layers(&self) -> QString {
+        QString::from(self.editor.shareable_layers_json().as_str())
     }
 
     pub fn file_base_name(&self) -> QString {

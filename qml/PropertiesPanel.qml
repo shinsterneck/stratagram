@@ -1255,11 +1255,23 @@ Pane {
 
         // layers
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; height: 1; color: root.tc.line }
-        RowLayout {
-            Layout.fillWidth: true
+        // The heading on a line of its own when the buttons need the room.
+        Label {
+            visible: !layerHead.fits
             Layout.topMargin: 6
-            Label { text: root.translate("layer.title"); font.bold: true; Layout.fillWidth: true }
+            text: root.translate("layer.title")
+            font.bold: true
+        }
+        RowLayout {
+            id: layerHead
+            readonly property bool fits: width >= layerTitle.implicitWidth + addLayerButton.implicitWidth + addSubButton.implicitWidth
+                                                  + shareButton.implicitWidth + removeLayerButton.implicitWidth + 5 * spacing
+            Layout.fillWidth: true
+            Layout.topMargin: layerHead.fits ? 6 : 0
+            Label { id: layerTitle; visible: layerHead.fits; text: root.translate("layer.title"); font.bold: true; Layout.fillWidth: true }
+            Item { visible: !layerHead.fits; Layout.fillWidth: true }
             ToolButton {
+                id: addLayerButton
                 text: root.translate("layer.add")
                 onClicked: { root.keepLayerScroll(); root.ctl.addLayer() }
                 ToolTip.visible: hovered
@@ -1267,6 +1279,7 @@ Pane {
                 ToolTip.text: root.translate("layer.addHint")
             }
             ToolButton {
+                id: addSubButton
                 text: root.translate("layer.addChild")
                 enabled: root.layers.some(l => l.active && !l.frame)
                 onClicked: { root.keepLayerScroll(); root.ctl.addSublayer() }
@@ -1275,6 +1288,66 @@ Pane {
                 ToolTip.text: root.translate("layer.addChildHint")
             }
             ToolButton {
+                id: shareButton
+                text: root.translate("layer.share")
+                onClicked: {
+                    const rows = []
+                    for (const s of JSON.parse(root.ctl.shareableLayers())) {
+                        rows.push({ head: true, name: s.name })
+                        for (const l of s.layers)
+                            rows.push({ head: false, sheet: s.sheet, id: l.id, name: l.name, depth: l.depth,
+                                        note: l.here ? root.translate("layer.alreadyHere") : l.shared ? root.translate("layer.sharedBadge") : "",
+                                        off: l.here || l.inside })
+                    }
+                    shareMenu.rows = rows
+                    shareMenu.open()
+                }
+                ToolTip.visible: hovered && !shareMenu.visible
+                ToolTip.delay: 500
+                ToolTip.text: root.translate("layer.shareHint")
+                Popup {
+                    id: shareMenu
+                    property var rows: []
+                    x: shareButton.width - width
+                    y: shareButton.height
+                    margins: 8
+                    width: 260
+                    padding: 4
+                    height: Math.min(shareList.contentHeight + 8, 360)
+                    ListView {
+                        id: shareList
+                        anchors.fill: parent
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {}
+                        model: shareMenu.rows.length ? shareMenu.rows : [{ head: true, name: root.translate("layer.noOtherSheets") }]
+                        delegate: ItemDelegate {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 28
+                            enabled: !modelData.head && !modelData.off
+                            leftPadding: 8 + (modelData.head ? 0 : 12 * (1 + (modelData.depth || 0)))
+                            contentItem: RowLayout {
+                                Label {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: modelData.name
+                                    font.bold: !!modelData.head
+                                    color: modelData.head ? root.tc.muted : modelData.off ? root.tc.faint : root.tc.text
+                                }
+                                Label { text: modelData.note || ""; color: root.tc.faint; font.pixelSize: 11 }
+                            }
+                            onClicked: {
+                                shareMenu.close()
+                                root.keepLayerScroll()
+                                root.ctl.shareLayer(modelData.sheet, modelData.id)
+                            }
+                        }
+                    }
+                }
+            }
+            ToolButton {
+                id: removeLayerButton
                 text: root.translate("action.remove")
                 enabled: root.layers.length > 1 && !root.layers.some(l => l.active && l.held)
                 onClicked: {
@@ -1475,6 +1548,46 @@ Pane {
                         ToolTip.text: row.modelData.show_name ? root.translate("layer.shownTagHint")
                                                               : root.translate("layer.showTagHint")
                     }
+                    // Chain links: on a layer shared with other sheets.
+                    Item {
+                        visible: !!row.modelData.shared
+                        implicitWidth: 22
+                        implicitHeight: 24
+                        Canvas {
+                            anchors.centerIn: parent
+                            width: 16; height: 16
+                            property bool hot: linkMouse.containsMouse
+                            onHotChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                ctx.strokeStyle = hot ? root.tc.muted : root.tc.text
+                                ctx.lineWidth = 1.8
+                                ctx.translate(8, 8)
+                                ctx.rotate(-Math.PI / 4)
+                                const capsule = (x) => {
+                                    ctx.beginPath()
+                                    ctx.moveTo(x - 2, -2.8); ctx.lineTo(x + 2, -2.8)
+                                    ctx.arc(x + 2, 0, 2.8, -Math.PI / 2, Math.PI / 2)
+                                    ctx.lineTo(x - 2, 2.8)
+                                    ctx.arc(x - 2, 0, 2.8, Math.PI / 2, 3 * Math.PI / 2)
+                                    ctx.stroke()
+                                }
+                                capsule(-2.6)
+                                capsule(2.6)
+                            }
+                        }
+                        MouseArea {
+                            id: linkMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { unshareDlg.layer = row.modelData; unshareDlg.open() }
+                        }
+                        ToolTip.visible: linkMouse.containsMouse
+                        ToolTip.delay: 500
+                        ToolTip.text: root.translate("layer.sharedHint", { sheets: (row.modelData.shared_with || []).join(", ") || "\u2014" })
+                    }
                     // Padlock: closed and dark when locked, open and faint when not.
                     Item {
                         visible: !row.modelData.frame
@@ -1559,5 +1672,29 @@ Pane {
             text: removeDlg.layer ? root.removeQuestion(removeDlg.layer) + "\n" + root.translate("confirm.undoHint") : ""
         }
         onAccepted: root.ctl.removeLayer(layer.id)
+    }
+
+    Dialog {
+        id: unshareDlg
+        property var layer: null
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        title: root.translate("dialog.unshareLayer")
+        contentWidth: 400
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: {
+            standardButton(Dialog.Ok).text = root.translate("action.ok")
+            standardButton(Dialog.Cancel).text = root.translate("action.cancel")
+            unshareText.forceActiveFocus()
+        }
+        Label {
+            id: unshareText
+            Keys.onReturnPressed: unshareDlg.accept()
+            Keys.onEnterPressed: unshareDlg.accept()
+            text: unshareDlg.layer ? root.translate("confirm.unshareLayer", { name: unshareDlg.layer.name }) : ""
+            wrapMode: Text.WordWrap
+            width: unshareDlg.availableWidth
+        }
+        onAccepted: root.ctl.unshareLayer(layer.id)
     }
 }

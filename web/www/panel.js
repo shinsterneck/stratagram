@@ -567,6 +567,16 @@ export class Panel {
 
     // layers
 
+    // The other sheets' layers under `anchor`: the one picked is shared
+    // with this sheet.
+    shareMenu(anchor) {
+        const sheets = JSON.parse(this.ctl.shareableLayers())
+        const items = sheets.flatMap(s => [s.name, ...s.layers.map(l => [
+            "\u2003".repeat(l.depth) + l.name, l.here ? tr("layer.alreadyHere") : l.shared ? tr("layer.sharedBadge") : "",
+            () => { this.ctl.shareLayer(s.sheet, l.id); this.app.changed() }, l.here || l.inside])])
+        this.app.menu(anchor, items.length ? items : [tr("layer.noOtherSheets")])
+    }
+
     renderLayers() {
         this.layersPending = false
         // A layer button used gives the focus back to the canvas.
@@ -580,11 +590,13 @@ export class Panel {
         const active = layers.find(l => l.active)
         // A layer's items with those of the layers under it.
         const total = (l) => layers.filter(x => x === l || x.path.startsWith(l.path + " / ")).reduce((n, x) => n + x.count, 0)
-        const head = h("div", { className: "sg-inline" },
+        const head = h("div", { className: "sg-inline sg-wrap" },
             h("h3", { className: "sg-grow" }, tr("layer.title")),
             h("button", { className: "sg-flat", title: tr("layer.addHint"), onclick: act(() => ctl.addLayer()) }, tr("layer.add")),
             h("button", { className: "sg-flat", title: tr("layer.addChildHint"),
                           disabled: !active || active.frame, onclick: act(() => ctl.addSublayer()) }, tr("layer.addChild")),
+            h("button", { className: "sg-flat", title: tr("layer.shareHint"),
+                          onclick: (e) => this.shareMenu(e.currentTarget) }, tr("layer.share")),
             h("button", { className: "sg-flat", title: tr("layer.removeHint"),
                           disabled: layers.length <= 1 || layers.some(l => l.active && l.held),
                           onclick: act(() => {
@@ -670,6 +682,9 @@ export class Panel {
                 fold, vis, name,
                 l.frame ? null : icon("sg-tag", l.show_name ? tr("layer.shownTagHint") : tr("layer.showTagHint"),
                                       l.show_name, act(() => ctl.setLayerShowName(l.id, !l.show_name))),
+                l.shared ? icon("sg-link", tr("layer.sharedHint", { sheets: l.shared_with.join(", ") || "\u2014" }), true, act(() => {
+                    if (confirm(tr("confirm.unshareLayer", { name: l.name }))) ctl.unshareLayer(l.id)
+                })) : null,
                 l.frame ? null : icon("sg-lock", l.locked ? tr("layer.lockedHint") : tr("layer.lockHint"),
                                       l.locked, act(() => ctl.setLayerLocked(l.id, !l.locked))),
                 h("span", { className: "sg-count", title: l.frame ? tr("layer.frameHint")
