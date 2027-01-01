@@ -1,0 +1,62 @@
+# German translations for NetBox Stratagram.
+# SPDX-License-Identifier: Apache-2.0
+msgid ""
+msgstr ""
+"Project-Id-Version: netbox-stratagram 1.4.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-01 12:00+0100\n"
+"PO-Revision-Date: 2027-01-01 12:00+0100\n"
+"Last-Translator: Stratagram contributors\n"
+"Language: de\n"
+"Language-Team: German\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Diagram"
+msgstr "Diagramm"
+
+#, python-format
+msgid "Diagram of %(site)s"
+msgstr "Diagramm von %(site)s"
+
+#, python-brace-format
+msgid "Expected {\"diagram\": ...}."
+msgstr "Erwartet: {\"diagram\": ...}."
+
+msgid "Network diagrams of sites, edited in NetBox"
+msgstr "Netzwerkdiagramme von Standorten, in NetBox bearbeitet"
+
+msgid "Not a diagram."
+msgstr "Kein Diagramm."
+
+msgid "The diagram editor was not built into this plugin (see build.sh)."
+msgstr "Der Diagrammeditor wurde nicht in dieses Plugin eingebaut (siehe build.sh)."
+
+msgid "The diagram is too large."
+msgstr "Das Diagramm ist zu groß."
+
+msgid "This site has a diagram, but you may not view it."
+msgstr "Dieser Standort hat ein Diagramm, aber du darfst es nicht ansehen."
+
+msgid "You may not save diagrams."
+msgstr "Du darfst keine Diagramme speichern."
+
+msgid "You may not save this site's diagram."
+msgstr "Du darfst das Diagramm dieses Standorts nicht speichern."
+
+msgid "You may not view site diagrams."
+msgstr "Du darfst keine Standortdiagramme ansehen."
+
+msgid "diagram"
+msgstr "Diagramm"
+
+msgid "site"
+msgstr "Standort"
+
+msgid "site diagram"
+msgstr "Standortdiagramm"
+
+msgid "site diagrams"
+msgstr "Standortdiagramme"

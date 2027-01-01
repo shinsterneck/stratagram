@@ -71,6 +71,8 @@ jobs:
           cmp default.yaml localized-shell.yaml
           "$app" --lang zh-CN --export-cml examples/demo.stratagram chinese.yaml
           grep -q '使用 Stratagram 绘制' chinese.yaml
+          "$app" --lang de --export-cml examples/demo.stratagram german.yaml
+          grep -q 'Gezeichnet mit Stratagram' german.yaml
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

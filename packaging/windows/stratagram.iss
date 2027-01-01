@@ -54,14 +54,18 @@ OutputBaseFilename=stratagram-{#Version}-windows-x64-setup
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 english.OpenDiagramFiles=Open .stratagram files with Stratagram
 chinesesimplified.OpenDiagramFiles=使用 Stratagram 打开 .stratagram 文件
+german.OpenDiagramFiles=.stratagram-Dateien mit Stratagram öffnen
 english.DiagramFileTypes=File types:
 chinesesimplified.DiagramFileTypes=文件类型：
+german.DiagramFileTypes=Dateitypen:
 english.DiagramFile=Stratagram diagram
 chinesesimplified.DiagramFile=Stratagram 网络图
+german.DiagramFile=Stratagram-Diagramm
 
 [Tasks]
 Name: "assoc"; Description: "{cm:OpenDiagramFiles}"; GroupDescription: "{cm:DiagramFileTypes}"

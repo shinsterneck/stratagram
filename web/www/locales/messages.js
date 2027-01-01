@@ -2,6 +2,7 @@
 import en from "./en.js"
 import coreMessages from "./core-messages.js"
 import zhCN from "./zh-CN.js"
+import de from "./de.js"
 import { createTranslator } from "./translator.js"
 
-export const { languages, matchLanguage, translate, translateStatus, translateTip, MessageError } = createTranslator({ en, "zh-CN": zhCN }, coreMessages)
+export const { languages, matchLanguage, translate, translateStatus, translateTip, MessageError } = createTranslator({ en, "zh-CN": zhCN, de }, coreMessages)

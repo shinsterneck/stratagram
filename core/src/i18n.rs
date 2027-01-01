@@ -6,24 +6,27 @@ pub enum Language {
     #[default]
     English,
     Chinese,
+    German,
 }
 
 type Catalog = HashMap<String, String>;
 static EN: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/en.json")).unwrap());
 static ZH: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/zh-CN.json")).unwrap());
+static DE: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/de.json")).unwrap());
 
 impl Language {
-    pub const ALL: [Language; 2] = [Self::English, Self::Chinese];
+    pub const ALL: [Language; 3] = [Self::English, Self::Chinese, Self::German];
 
     pub fn from_tag(tag: &str) -> Self {
         match tag.split(['-', '_', '.', '@']).next() {
             Some(base) if base.eq_ignore_ascii_case("zh") => Self::Chinese,
+            Some(base) if base.eq_ignore_ascii_case("de") => Self::German,
             _ => Self::English,
         }
     }
 
     pub fn lookup(self, key: &str) -> Option<&'static str> {
-        let catalog = match self { Self::English => &EN, Self::Chinese => &ZH };
+        let catalog = match self { Self::English => &EN, Self::Chinese => &ZH, Self::German => &DE };
         catalog.get(key).or_else(|| EN.get(key)).map(String::as_str)
     }
 
@@ -153,11 +156,22 @@ mod tests {
             names.sort();
             names
         };
-        for (key, translation) in ZH.iter() {
+        for (key, translation) in ZH.iter().chain(DE.iter()) {
             assert!(EN.contains_key(key), "{key}");
             assert_eq!(parameters(&EN[key]), parameters(translation), "{key}");
         }
         assert_eq!(Language::Chinese.format("cli.read", &[("path", "网络{error}"), ("error", "EACCES")]), "无法读取 网络{error}：EACCES");
+    }
+
+    #[test]
+    fn german_is_picked_from_its_tags_and_translates_captions() {
+        for tag in ["de", "de-DE", "de_AT.UTF-8", "DE-ch"] {
+            assert_eq!(Language::from_tag(tag), Language::German, "{tag}");
+        }
+        assert_eq!(Language::German.text("name.layer"), "Ebene {number}");
+        assert_eq!(Language::German.numbered("name.sheet", 2), "Blatt 2");
+        assert_eq!(crate::shape::kind_label_in("patch panel", Language::German), "Patchpanel");
+        assert_eq!(crate::shape::kind_label_in("my box", Language::German), "my box");
     }
 
     #[test]

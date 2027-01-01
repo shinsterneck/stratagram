@@ -41,6 +41,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
         content = match tag {
             "en" => Language::English,
             "zh-CN" | "zh" => Language::Chinese,
+            "de" => Language::German,
             _ => {
                 let reason = lang.format("cli.language", &[("name", &format!("{tag:?}"))]);
                 eprintln!("stratagram: {reason}\n{usage}");

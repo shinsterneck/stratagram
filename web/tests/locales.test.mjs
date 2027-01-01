@@ -6,13 +6,16 @@ import { createTranslator } from "../www/locales/translator.js"
 import en from "../www/locales/en.js"
 import coreMessages from "../www/locales/core-messages.js"
 import zhCN from "../www/locales/zh-CN.js"
+import de from "../www/locales/de.js"
 
 test("pick the first supported language and fall back to English", () => {
-    assert.equal(matchLanguage(["de-DE", "zh-Hans-CN", "en-US"]), "zh-CN")
+    assert.equal(matchLanguage(["fr-FR", "zh-Hans-CN", "en-US"]), "zh-CN")
     assert.equal(matchLanguage(["en-US", "zh-CN"]), "en")
-    assert.equal(matchLanguage(["de-DE"]), "en")
+    assert.equal(matchLanguage(["fr-FR"]), "en")
+    assert.equal(matchLanguage(["de-AT", "en-US"]), "de")
     assert.equal(translate("fr", "file.save"), "Save")
     assert.equal(translate("zh-CN", "file.save"), "保存")
+    assert.equal(translate("de", "file.save"), "Speichern")
 })
 
 test("English-only additions work in a partially translated catalog", () => {
@@ -23,7 +26,7 @@ test("English-only additions work in a partially translated catalog", () => {
 
 test("translations use known keys and retain named parameters", () => {
     const parameters = text => [...new Set(text.match(/\{\w+\}/g) || [])].sort()
-    for (const [key, translation] of Object.entries(zhCN)) {
+    for (const [key, translation] of [...Object.entries(zhCN), ...Object.entries(de)]) {
         assert.ok(Object.hasOwn(en, key), key)
         assert.deepEqual(parameters(translation), parameters(en[key]), key)
     }
