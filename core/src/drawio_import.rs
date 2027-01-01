@@ -231,8 +231,7 @@ fn device_name(cell: &Cell, kind: &str) -> String {
         if let Some(caption) = cell.props.get("stratagram_caption") {
             return line.eq_ignore_ascii_case(caption);
         }
-        // Older exports did not record the caption or its language.
-        [crate::i18n::Language::English, crate::i18n::Language::Chinese].iter().any(|lang| {
+        crate::i18n::Language::ALL.iter().any(|lang| {
             line.eq_ignore_ascii_case(&crate::shape::kind_label_in(kind, *lang).to_uppercase())
         })
     };

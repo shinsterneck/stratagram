@@ -68,7 +68,7 @@
   const description = document.querySelector('meta[name="description"]')
   const localize = () => {
     document.documentElement.lang = language
-    document.querySelector('link[rel="manifest"]').href = language === "zh-CN" ? "manifest.zh-CN.webmanifest" : "manifest.webmanifest"
+    document.querySelector('link[rel="manifest"]').href = language === "en" ? "manifest.webmanifest" : `manifest.${language}.webmanifest`
     description.content = tr("app.description")
     installButton.textContent = tr("install.button")
     installButton.title = tr("install.tooltip")

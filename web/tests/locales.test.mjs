@@ -16,7 +16,7 @@ test("pick the first supported language and fall back to English", () => {
 })
 
 test("English-only additions work in a partially translated catalog", () => {
-    const partial = createTranslator(en, { "language.name": "简体中文" }, coreMessages)
+    const partial = createTranslator({ en, "zh-CN": { "language.name": "简体中文" } }, coreMessages)
     assert.equal(partial.translate("zh-CN", "file.save"), "Save")
     assert.equal(partial.translate("zh-CN", "status.exported", { name: "图.svg" }), "Exported 图.svg")
 })

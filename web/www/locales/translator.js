@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-export function createTranslator(en, zhCN, coreMessages) {
-    const catalogs = { en, "zh-CN": zhCN }
+export function createTranslator(catalogs, coreMessages) {
+    const en = catalogs.en
     const languages = {}
     for (const id of Object.keys(catalogs)) languages[id] = translate(id, "language.name")
 

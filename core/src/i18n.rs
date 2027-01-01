@@ -13,6 +13,8 @@ static EN: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str
 static ZH: LazyLock<Catalog> = LazyLock::new(|| serde_json::from_str(include_str!("../locales/zh-CN.json")).unwrap());
 
 impl Language {
+    pub const ALL: [Language; 2] = [Self::English, Self::Chinese];
+
     pub fn from_tag(tag: &str) -> Self {
         match tag.split(['-', '_', '.', '@']).next() {
             Some(base) if base.eq_ignore_ascii_case("zh") => Self::Chinese,
@@ -152,6 +154,7 @@ mod tests {
             names
         };
         for (key, translation) in ZH.iter() {
+            assert!(EN.contains_key(key), "{key}");
             assert_eq!(parameters(&EN[key]), parameters(translation), "{key}");
         }
         assert_eq!(Language::Chinese.format("cli.read", &[("path", "网络{error}"), ("error", "EACCES")]), "无法读取 网络{error}：EACCES");

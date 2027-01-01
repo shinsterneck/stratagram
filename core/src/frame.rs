@@ -963,8 +963,7 @@ fn layout_in(f: &Frame, content: Rect, info: &Info, lang: crate::i18n::Language)
         let diag = content.w.hypot(content.h).max(200.0);
         let size = (diag * 0.7 / (mark.chars().count() as f64 * 0.62)).clamp(24.0, 220.0);
         let upper = mark.to_uppercase();
-        // Watermarks are document text: an English interface can open a Chinese watermark and vice versa.
-        let sensitive = [crate::i18n::Language::English, crate::i18n::Language::Chinese].iter().any(|language| {
+        let sensitive = crate::i18n::Language::ALL.iter().any(|language| {
             ["frame.confidential", "frame.restricted"].iter().any(|key| upper.contains(language.text(key)))
         });
         let c = if sensitive { "#dc2626" } else { "#64748b" };
@@ -1228,7 +1227,7 @@ mod tests {
     #[test]
     fn sensitive_watermark_color_follows_document_text_across_ui_languages() {
         use crate::i18n::Language;
-        for lang in [Language::English, Language::Chinese] {
+        for lang in Language::ALL {
             for (mark, expected) in [("机密", "#dc2626"), ("受限", "#dc2626"), ("Confidential", "#dc2626"), ("草稿", "#64748b")] {
                 let f = Frame { watermark: mark.into(), ..Frame::default() };
                 let l = layout_in(&f, Rect { x: 0.0, y: 0.0, w: 600.0, h: 300.0 }, &info(), lang);

@@ -256,7 +256,7 @@
 .sg-helppanel[hidden] { display: none; }
 .sg-helphead h2 { margin: 0; }
 .sg-row { display: flex; align-items: center; gap: 6px; }
-.sg-row-label { flex: 0 0 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-row-label { flex: 0 0 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-row > :last-child { flex: 1 1 auto; min-width: 0; }
 .sg-suggest { display: block; }
 .sg-inline { display: flex; align-items: center; gap: 6px; }

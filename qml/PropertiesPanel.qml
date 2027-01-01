@@ -295,7 +295,7 @@ Pane {
                         RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { text: modelData.label; Layout.preferredWidth: 88; elide: Text.ElideRight }
+                            Label { text: modelData.label; Layout.preferredWidth: 96; elide: Text.ElideRight }
                             TextField {
                                 Layout.fillWidth: true
                                 text: root.frame ? (root.frame[modelData.key] || "") : ""
@@ -307,7 +307,7 @@ Pane {
                     RowLayout {
                         visible: root.statusChoices !== null
                         Layout.fillWidth: true
-                        Label { text: root.translate("frame.status"); Layout.preferredWidth: 88 }
+                        Label { text: root.translate("frame.status"); Layout.preferredWidth: 96 }
                         ComboBox {
                             Layout.fillWidth: true
                             editable: true
@@ -321,7 +321,7 @@ Pane {
                     RowLayout {
                         visible: root.frameUses("classification", "controlled")
                         Layout.fillWidth: true
-                        Label { text: root.translate("frame.classification"); Layout.preferredWidth: 88; elide: Text.ElideRight }
+                        Label { text: root.translate("frame.classification"); Layout.preferredWidth: 96; elide: Text.ElideRight }
                         ComboBox {
                             Layout.fillWidth: true
                             readonly property var levels: ["public", "internal", "confidential", "restricted"]
@@ -333,7 +333,7 @@ Pane {
                     RowLayout {
                         visible: root.frameUses("incident")
                         Layout.fillWidth: true
-                        Label { text: root.translate("frame.severity"); Layout.preferredWidth: 88 }
+                        Label { text: root.translate("frame.severity"); Layout.preferredWidth: 96 }
                         ComboBox {
                             Layout.fillWidth: true
                             readonly property var levels: ["P1", "P2", "P3", "P4"]
@@ -360,7 +360,7 @@ Pane {
                     RowLayout {
                         visible: root.frame !== null
                         Layout.fillWidth: true
-                        Label { text: root.translate("frame.watermark"); Layout.preferredWidth: 88 }
+                        Label { text: root.translate("frame.watermark"); Layout.preferredWidth: 96 }
                         ComboBox {
                             Layout.fillWidth: true
                             editable: true
@@ -373,7 +373,7 @@ Pane {
                     RowLayout {
                         visible: root.frame !== null
                         Layout.fillWidth: true
-                        Label { text: root.translate("frame.margin"); Layout.preferredWidth: 88 }
+                        Label { text: root.translate("frame.margin"); Layout.preferredWidth: 96 }
                         SpinBox {
                             Layout.fillWidth: true
                             from: 0; to: 400; stepSize: 10
@@ -461,7 +461,7 @@ Pane {
                     RowLayout {
                         visible: root.frame !== null
                         Layout.fillWidth: true
-                        Label { text: root.translate("property.color"); Layout.preferredWidth: 88 }
+                        Label { text: root.translate("property.color"); Layout.preferredWidth: 96 }
                         ColorPicker {
                             tc: root.tc
                             translate: root.translate
@@ -493,7 +493,7 @@ Pane {
                     columns: 2
                     columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.name"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.name"); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     RowLayout {
                         Layout.fillWidth: true
                         TextField {
@@ -537,7 +537,7 @@ Pane {
                     columnSpacing: 6
                     Layout.fillWidth: true
 
-                    Label { text: root.translate("property.type") + (root.dev && root.mixed(root.dev.kind) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.type") + (root.dev && root.mixed(root.dev.kind) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     ComboBox {
                         id: kindBox
                         Layout.fillWidth: true
@@ -603,7 +603,7 @@ Pane {
                         }
                     }
 
-                    Label { text: root.translate("property.fillColor") + (root.dev && root.mixed(root.dev.color) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.fillColor") + (root.dev && root.mixed(root.dev.color) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     ColorPicker {
                         tc: root.tc
                         translate: root.translate
@@ -620,14 +620,14 @@ Pane {
                     columns: 2
                     columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.ports"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.ports"); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 1; to: 288; editable: true
                         value: root.type === "device" && root.sel.panel_ports ? root.sel.panel_ports : 24
                         onValueModified: root.set("panel_ports", value)
                     }
-                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     ComboBox {
                         Layout.fillWidth: true
                         readonly property var keys: ["rj45", "lc", "sc"]
@@ -647,7 +647,7 @@ Pane {
                     Layout.fillWidth: true
                     Label {
                         text: root.translate("property.ports")
-                        Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight
+                        Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight
                         HoverHandler { id: portsHover }
                         ToolTip.visible: portsHover.hovered
                         ToolTip.delay: 500
@@ -659,7 +659,7 @@ Pane {
                         value: root.type === "device" && root.sel.panel_ports ? root.sel.panel_ports : 0
                         onValueModified: root.set("panel_ports", value)
                     }
-                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.connector"); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     ComboBox {
                         Layout.fillWidth: true
                         readonly property var keys: ["rj45", "sfp"]
@@ -667,7 +667,7 @@ Pane {
                         currentIndex: Math.max(0, keys.indexOf(root.type === "device" ? root.sel.connector : "rj45"))
                         onActivated: (i) => root.set("connector", keys[i])
                     }
-                    Label { text: root.translate("property.uplinks"); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight; visible: root.type === "device" && root.sel.panel_ports > 0 }
+                    Label { text: root.translate("property.uplinks"); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight; visible: root.type === "device" && root.sel.panel_ports > 0 }
                     SpinBox {
                         visible: root.type === "device" && root.sel.panel_ports > 0
                         Layout.fillWidth: true
@@ -682,14 +682,14 @@ Pane {
                     columns: 2
                     columnSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: root.translate("property.width") + (root.dev && root.mixed(root.dev.w) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.width") + (root.dev && root.mixed(root.dev.w) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 40; to: 2000; stepSize: 10; editable: true
                         value: root.dev && !root.mixed(root.dev.w) ? root.dev.w : 120
                         onValueModified: root.setFor("device", "w", value)
                     }
-                    Label { text: root.translate("property.height") + (root.dev && root.mixed(root.dev.h) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 88; Layout.maximumWidth: 88; elide: Text.ElideRight }
+                    Label { text: root.translate("property.height") + (root.dev && root.mixed(root.dev.h) ? root.translate("value.mixedSuffix") : ""); Layout.preferredWidth: 96; Layout.maximumWidth: 96; elide: Text.ElideRight }
                     SpinBox {
                         Layout.fillWidth: true
                         from: 30; to: 2000; stepSize: 10; editable: true
