@@ -36,3 +36,9 @@ rm -f "$tmp"
 w=$(magick identify -format %w shots/e2e-shown.png)
 h=$(magick identify -format %h shots/e2e-shown.png)
 magick shots/e2e-hidden.png -background white -gravity center -extent "${w}x${h}" shots/e2e-hidden.png
+# berlin-hq in each language, cropped to the lower left (the device types
+# and the legend).
+for lang in en de ja zh-CN; do
+    $bin --lang "$lang" --export-png examples/berlin-hq.stratagram "shots/lang-$lang.png" 2
+    magick "shots/lang-$lang.png" -crop 1480x1084+0+780 +repage -resize 1000x "shots/lang-$lang.png"
+done

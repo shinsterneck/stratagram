@@ -228,6 +228,16 @@ figure.shot figcaption { margin: 0; padding: 8px 10px; font: 12px var(--mono); c
 #shot-neon:checked ~ .switch [for="shot-neon"] { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
 .themes .shot { display: none; background: #0b1220; }
 #shot-light:checked ~ .light, #shot-dark:checked ~ .dark, #shot-neon:checked ~ .neon { display: block; }
+#shot-en:focus-visible ~ .switch [for="shot-en"],
+#shot-de:focus-visible ~ .switch [for="shot-de"],
+#shot-ja:focus-visible ~ .switch [for="shot-ja"],
+#shot-zh:focus-visible ~ .switch [for="shot-zh"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+#shot-en:checked ~ .switch [for="shot-en"],
+#shot-de:checked ~ .switch [for="shot-de"],
+#shot-ja:checked ~ .switch [for="shot-ja"],
+#shot-zh:checked ~ .switch [for="shot-zh"] { background: linear-gradient(135deg, #0e3a5c, #134e4a); color: #fff; box-shadow: inset 0 0 0 1px #1f6b8f; }
+.langs .shot { background: #fff; }
+#shot-en:checked ~ .en, #shot-de:checked ~ .de, #shot-ja:checked ~ .ja, #shot-zh:checked ~ .zh { display: block; }
 .tag { display: inline-block; font: 600 11px var(--mono); padding: 3px 8px; border-radius: 6px; margin: 0 4px 6px 0; color: #bfe7ff; background: #0f2440; border: 1px solid #1b3a63; }
 
 /* A terminal. */

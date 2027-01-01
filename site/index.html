@@ -266,6 +266,42 @@
       <figure class="shot"><a href="shots/follow-cable.png"><img src="shots/follow-cable.png" width="845" height="480" loading="lazy" alt="The uplink from core-01 to access-01 selected, its ports Te1/0/5 and Te1/1/1 lit up; the pointer on the line to srv-04 with a note: pp-r2-01 R4 to srv-04 eth0, end to end (2 cables) access-01 Gi1/0/4 to srv-04 eth0, L2 switched"></a></figure>
     </article>
 
+    <article class="feature">
+      <div class="text">
+        <p class="kicker">Languages</p>
+        <h2>English, Deutsch, 日本語, 中文.</h2>
+        <p class="section-lead">The editor speaks English, German, Japanese and Simplified Chinese, on the desktop,
+          in the browser and in NetBox. It starts in the language of your system or browser, and you can switch at
+          any time from its language menu.</p>
+        <p class="note"><b>The device types speak it too.</b> Switching the language also switches the device type
+          names: the caption under every device, the type list, the legend and the labels in the frame. A Japanese
+          diagram says ファイアウォール under the firewall, not FIREWALL, so the drawing and the editor around it stay in one
+          language.</p>
+        <ul>
+          <li><b>Your names stay yours</b>: device names, labels and titles you type are kept as you wrote them.</li>
+          <li><b>The file stays the same</b>: the language changes how a diagram is shown, not what is saved, so a colleague opens it in their own.</li>
+          <li><b>Exports follow</b>: SVG, PNG and draw.io come out in the language you work in, and <code>--lang</code> picks it on the command line.</li>
+          <li><b>New layers and sheets</b> are named in your language: Ebene 2, レイヤー 2, 图层 2.</li>
+        </ul>
+      </div>
+      <div class="themes langs">
+        <input type="radio" name="lang-shot" id="shot-en">
+        <input type="radio" name="lang-shot" id="shot-de">
+        <input type="radio" name="lang-shot" id="shot-ja" checked>
+        <input type="radio" name="lang-shot" id="shot-zh">
+        <div class="switch" role="radiogroup" aria-label="Language">
+          <label for="shot-en">English</label>
+          <label for="shot-de">Deutsch</label>
+          <label for="shot-ja">日本語</label>
+          <label for="shot-zh">中文</label>
+        </div>
+        <figure class="shot en"><a href="shots/lang-en.png"><img src="shots/lang-en.png" width="1000" height="732" loading="lazy" alt="Part of the Berlin HQ diagram in English: the captions under the devices read SWITCH, LOAD BALANCER, WLAN CONTROLLER, CLIENT and ACCESS POINT, and the legend lists Link, 802.1Q trunk and L2 switched"></a></figure>
+        <figure class="shot de"><a href="shots/lang-de.png"><img src="shots/lang-de.png" width="1000" height="732" loading="lazy" alt="The same part in German: WLAN-CONTROLLER under the controller, and the legend lists Verbindung, 802.1Q-Trunk, L3 geroutet and L2 geswitcht"></a></figure>
+        <figure class="shot ja"><a href="shots/lang-ja.png"><img src="shots/lang-ja.png" width="1000" height="732" loading="lazy" alt="The same part in Japanese: スイッチ, ロードバランサー, WLAN コントローラー, クライアント and アクセスポイント under the devices, and a Japanese legend; the device names stay as typed"></a></figure>
+        <figure class="shot zh"><a href="shots/lang-zh-CN.png"><img src="shots/lang-zh-CN.png" width="1000" height="732" loading="lazy" alt="The same part in Simplified Chinese: Chinese type names under the devices and a Chinese legend; the device names stay as typed"></a></figure>
+      </div>
+    </article>
+
   </section>
 
   <hr class="divider wrap">
