@@ -456,7 +456,34 @@
 }
 
 @media (max-width: 700px) {
-    .sg-panel { flex-basis: 240px; }
+    .sg-app { min-height: 0; }
+    .sg-main .sg-panel {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 15;
+        width: min(88vw, 360px);
+        box-shadow: -8px 0 24px var(--sg-shadow);
+    }
+    .sg-main .sg-handle.sg-resize {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: min(88vw, 360px);
+        z-index: 16;
+        width: 18px;
+        cursor: pointer;
+    }
+}
+@media (pointer: coarse) {
+    .sg-app { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .sg-toolbar > button { min-height: 36px; padding: 6px 9px; }
+    .sg-toolbar > .sg-quick { min-height: 32px; }
+    .sg-sheets { flex-basis: 38px; }
+    .sg-app .sg-popup.sg-menu button { padding: 10px 14px; }
+    .sg-handle { flex-basis: 20px; font-size: 13px; }
+    .sg-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 
 /* The theme selector in the toolbar. */

@@ -52,6 +52,8 @@ export async function mount(root, options = {}) {
 const PANEL_WIDTH = 290
 const PANEL_MIN = 240
 
+const narrowScreen = () => matchMedia("(max-width: 700px)").matches
+
 class Prefs {
     constructor(defaults) {
         this.values = Object.assign({}, defaults)
@@ -69,7 +71,7 @@ export class App {
         this.root = root
         this.host = options.host || fileHost()
         this.ctl = new Stratagram(language)
-        this.prefs = new Prefs({ panelVisible: true, panelWidth: null, layoutGap: 60, layoutTidyPorts: true, layoutAvoid: true,
+        this.prefs = new Prefs({ panelVisible: !narrowScreen(), panelWidth: null, layoutGap: 60, layoutTidyPorts: true, layoutAvoid: true,
                                  showGrid: true, snap: true })
         this.clip = null
 
@@ -606,7 +608,7 @@ export class App {
             drag = { x: e.clientX, width: this.panel.el.getBoundingClientRect().width, max: null, moved: false }
         })
         this.handle.addEventListener("pointermove", (e) => {
-            if (!drag || !this.prefs.get("panelVisible")) return
+            if (!drag || !this.prefs.get("panelVisible") || narrowScreen()) return
             const dx = drag.x - e.clientX
             if (!drag.moved && Math.abs(dx) < 4) return
             if (!drag.moved) { drag.moved = true; drag.max = this.panelMaxWidth() }

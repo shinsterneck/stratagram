@@ -532,7 +532,10 @@ export class DiagramView {
             return { x: e.clientX - r.left, y: e.clientY - r.top }
         }
         c.addEventListener("contextmenu", (e) => e.preventDefault())
+        this.touches = new Map()
         c.addEventListener("pointerdown", (e) => {
+            this.lastPointer = e.pointerType
+            if (e.pointerType === "touch") { this.touchDown(e, at(e)); e.preventDefault(); return }
             this.focus()
             // The view stays put from the first touch on: a refit between
             // press and release would turn a click into a drag.
@@ -561,6 +564,7 @@ export class DiagramView {
             e.preventDefault()
         })
         c.addEventListener("pointermove", (e) => {
+            if (e.pointerType === "touch") { this.touchMove(e, at(e)); return }
             const m = at(e)
             // A click is no drag (which would bend a clicked line) until the
             // mouse moves a bit on the screen, whatever the page does
@@ -600,7 +604,9 @@ export class DiagramView {
             this.ctl.hoverOut()
             this.app.changed()
         })
+        c.addEventListener("pointercancel", (e) => { if (e.pointerType === "touch") this.touchUp(e, at(e), true) })
         c.addEventListener("pointerup", (e) => {
+            if (e.pointerType === "touch") { this.touchUp(e, at(e), false); return }
             const m = at(e)
             const click = this.pressAt
             this.pressAt = null
@@ -620,7 +626,7 @@ export class DiagramView {
             this.updateCursor()
         })
         c.addEventListener("dblclick", (e) => {
-            if (e.button !== 0) return
+            if (e.button !== 0 || this.lastPointer === "touch") return
             const m = at(e)
             const w = this.toWorld(m.x, m.y)
             this.ctl.doubleClick(w.x, w.y)
@@ -646,6 +652,126 @@ export class DiagramView {
             if (e.key === " ") { this.spaceHeld = false; this.updateCursor(); e.preventDefault() }
         })
         c.addEventListener("blur", () => { this.spaceHeld = false; this.updateCursor() })
+    }
+
+    touchDown(e, m) {
+        this.focus()
+        this.autoFit = false
+        this.canvas.setPointerCapture(e.pointerId)
+        this.touches.set(e.pointerId, m)
+        if (this.touches.size === 2) {
+            this.dropTouch()
+            const [a, b] = [...this.touches.values()]
+            this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+            return
+        }
+        if (this.touches.size > 2 || this.pinch) return
+        const w = this.toWorld(m.x, m.y)
+        const onItem = this.ctl.hover(w.x, w.y) !== 0
+        this.touch = { id: e.pointerId, start: m, cx: e.clientX, cy: e.clientY, world: w, onItem, moved: false,
+                       mode: onItem ? "press" : "tap", panX: this.panX, panY: this.panY }
+        if (onItem) {
+            this.leftDown = true
+            this.ctl.press(w.x, w.y, false, false)
+            this.app.changed()
+        }
+        this.touch.timer = setTimeout(() => this.longPress(), 550)
+    }
+
+    touchMove(e, m) {
+        if (!this.touches.has(e.pointerId)) return
+        this.touches.set(e.pointerId, m)
+        if (this.pinch) {
+            if (this.touches.size < 2) return
+            const [a, b] = [...this.touches.values()]
+            const d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
+            if (this.pinch.d > 0 && d > 0) this.zoomAt(d / this.pinch.d, x, y)
+            this.panX += x - this.pinch.x
+            this.panY += y - this.pinch.y
+            this.pinch = { d, x, y }
+            this.repaint()
+            return
+        }
+        const t = this.touch
+        if (!t || t.id !== e.pointerId || t.mode === "menu") return
+        if (!t.moved) {
+            if (Math.hypot(e.clientX - t.cx, e.clientY - t.cy) < 8) return
+            t.moved = true
+            clearTimeout(t.timer)
+            this.lastTap = null
+            if (t.mode === "tap") t.mode = "pan"
+        }
+        if (t.mode === "pan") {
+            this.panX = t.panX + m.x - t.start.x
+            this.panY = t.panY + m.y - t.start.y
+            this.repaint()
+            return
+        }
+        const w = this.toWorld(m.x, m.y)
+        this.ctl.drag(w.x, w.y, false)
+        this.app.changed()
+    }
+
+    touchUp(e, m, cancelled) {
+        if (!this.touches.delete(e.pointerId)) return
+        if (this.pinch) {
+            if (this.touches.size === 0) this.pinch = null
+            return
+        }
+        const t = this.touch
+        if (!t || t.id !== e.pointerId) return
+        clearTimeout(t.timer)
+        this.touch = null
+        if (cancelled) { this.dropTouch(t); return }
+        if (t.mode === "press" || t.mode === "select") {
+            this.leftDown = false
+            const w = t.moved ? this.toWorld(m.x, m.y) : t.world
+            this.ctl.release(w.x, w.y)
+            this.app.changed()
+        } else if (t.mode === "tap") {
+            this.ctl.press(t.world.x, t.world.y, false, false)
+            this.ctl.release(t.world.x, t.world.y)
+            this.app.changed()
+        }
+        if (t.moved || t.mode === "menu" || t.mode === "select") return
+        const now = performance.now(), last = this.lastTap
+        if (last && now - last.time < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24) {
+            this.lastTap = null
+            this.ctl.doubleClick(t.world.x, t.world.y)
+            this.app.changed()
+        } else {
+            this.lastTap = { time: now, x: e.clientX, y: e.clientY }
+        }
+    }
+
+    longPress() {
+        const t = this.touch
+        if (!t || t.moved || this.touches.size !== 1) return
+        this.lastTap = null
+        if (navigator.vibrate) navigator.vibrate(15)
+        if (t.onItem) {
+            this.leftDown = false
+            this.ctl.release(t.world.x, t.world.y)
+            t.mode = "menu"
+            this.app.contextMenu(t.cx, t.cy, t.world)
+        } else {
+            t.mode = "select"
+            this.leftDown = true
+            this.ctl.press(t.world.x, t.world.y, false, false)
+            this.app.changed()
+        }
+    }
+
+    dropTouch(t = this.touch) {
+        if (!t) return
+        clearTimeout(t.timer)
+        if (this.leftDown) {
+            this.leftDown = false
+            if (t.moved) this.ctl.cancel()
+            else this.ctl.release(t.world.x, t.world.y)
+        }
+        this.touch = null
+        this.app.changed()
     }
 
     updateCursor() {
