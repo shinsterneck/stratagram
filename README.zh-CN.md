@@ -1,6 +1,6 @@
 # Stratagram
 
-[English](README.md) · 简体中文
+[English](README.md) · 简体中文 · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
 [![构建状态](https://github.com/shinsterneck/stratagram/actions/workflows/build.yml/badge.svg)](https://github.com/shinsterneck/stratagram/actions/workflows/build.yml)
 
