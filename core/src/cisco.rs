@@ -78,7 +78,7 @@ pub struct Interface {
 /// A tunnel from one of the device's interfaces to a peer address.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tunnel {
-    /// VXLAN, IPsec, or L3 for plain GRE.
+    /// VXLAN, IPsec or GRE.
     pub kind: LinkKind,
     pub interface: String,
     pub peer: IpAddr,
@@ -458,7 +458,7 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
     }
     for i in &c.interfaces {
         if let Some(peer) = i.tunnel_destination {
-            let kind = if i.tunnel_ipsec { LinkKind::Ipsec } else { LinkKind::L3 };
+            let kind = if i.tunnel_ipsec { LinkKind::Ipsec } else { LinkKind::Gre };
             c.tunnels.push(Tunnel { kind, interface: i.name.clone(), peer });
         }
         for peer in &i.vxlan_peers {
@@ -1133,9 +1133,6 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
             let id = doc.add_link(ea, eb, LinkStyle { kind: *kind, ..Default::default() });
             if let Some(l) = doc.link_mut(id) {
                 l.layer = layer;
-                if *kind == LinkKind::L3 {
-                    l.label = "GRE".into();
-                }
             }
         }
     }
@@ -1404,8 +1401,8 @@ interface nve1\n source-interface loopback1\n member vni 10010\n  ingress-replic
         let caps = parse("tunnels.txt", text);
         assert_eq!(caps.len(), 5);
         let kinds = |c: &Capture| c.tunnels.iter().map(|t| (t.kind, t.interface.clone(), t.peer.to_string())).collect::<Vec<_>>();
-        assert_eq!(kinds(&caps[0]), [(LinkKind::L3, "Tu0".into(), "10.255.0.2".into()), (LinkKind::Ipsec, "Tu1".into(), "198.51.100.9".into())]);
-        assert_eq!(kinds(&caps[1]), [(LinkKind::L3, "Tu0".into(), "10.255.0.1".into()), (LinkKind::Ipsec, "Gi0/0".into(), "203.0.113.1".into())]);
+        assert_eq!(kinds(&caps[0]), [(LinkKind::Gre, "Tu0".into(), "10.255.0.2".into()), (LinkKind::Ipsec, "Tu1".into(), "198.51.100.9".into())]);
+        assert_eq!(kinds(&caps[1]), [(LinkKind::Gre, "Tu0".into(), "10.255.0.1".into()), (LinkKind::Ipsec, "Gi0/0".into(), "203.0.113.1".into())]);
         assert_eq!(kinds(&caps[2]), [(LinkKind::Ipsec, "Gi0/0".into(), "192.0.2.50".into())]);
         assert_eq!(kinds(&caps[3]), [(LinkKind::Vxlan, "nve1".into(), "10.0.0.12".into())]);
         assert_eq!(kinds(&caps[4]), [(LinkKind::Vxlan, "nve1".into(), "10.0.0.11".into())]);
@@ -1429,7 +1426,7 @@ interface nve1\n source-interface loopback1\n member vni 10010\n  ingress-replic
             (LinkKind::Ipsec, "198.51.100.9 ".into(), "r1 Tu1".into(), String::new()),
             (LinkKind::Ipsec, "fw1 Gi0/0".into(), "r2 Gi0/0".into(), String::new()),
             (LinkKind::Vxlan, "leaf1 nve1".into(), "leaf2 nve1".into(), String::new()),
-            (LinkKind::L3, "r1 Tu0".into(), "r2 Tu0".into(), "GRE".into()),
+            (LinkKind::Gre, "r1 Tu0".into(), "r2 Tu0".into(), String::new()),
         ]);
     }
 }
