@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 
 use crate::i18n::Language;
-use crate::model::{Diagram, Endpoint, Id, LinkKind, LinkStyle, Rect, Side};
+use crate::model::{Connector, Diagram, Endpoint, Id, LinkKind, LinkStyle, MAX_UPLINKS, PANEL_MAX_PORTS, PatchPanel, Rect, Side};
 
 /// More MAC addresses than this on one edge port are drawn as one device.
 pub const MAX_HOSTS_PER_PORT: usize = 4;
@@ -645,6 +645,76 @@ pub fn kind_for(platform: &str, capabilities: &str) -> String {
     kind.into()
 }
 
+// Front panels
+
+/// An interface name's type and numbers: "Gi1/0/24" is ("Gi", [1, 0, 24]).
+fn port_numbers(name: &str) -> Option<(String, Vec<u32>)> {
+    let s = short_name(name);
+    let letters: String = s.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+    let numbers: Option<Vec<u32>> = s[letters.len()..].split('/').map(|n| n.parse().ok()).collect();
+    numbers.filter(|n| !n.is_empty()).map(|n| (letters, n))
+}
+
+/// How fast an interface type is, to tell a switch's ports from its
+/// uplinks (0 for types that are not front ports).
+fn speed_rank(letters: &str) -> u8 {
+    match letters {
+        "Fa" => 1,
+        "Gi" => 2,
+        "Tw" | "Fi" => 3,
+        "Te" | "Eth" => 4,
+        "Twe" => 5,
+        "Fo" => 6,
+        "Hu" => 7,
+        _ => 0,
+    }
+}
+
+/// The smallest usual size that holds `n`, else `n`.
+fn round_up(n: u32, sizes: &[u32]) -> u32 {
+    sizes.iter().copied().find(|s| *s >= n).unwrap_or(n)
+}
+
+/// A switch's front from the names of its interfaces that are known, and
+/// the socket of each: the slowest type on the main board (a middle
+/// number 0, or none) are its ports, copper up to multigigabit, the
+/// others (and those on a module) its uplinks. Each stack member or
+/// module gets as many sockets as the highest port number of any of
+/// them, rounded up to a usual size (8, 12, 16, 24, 48 ports; 2, 4, 8
+/// uplinks). None without any port on the main board.
+pub fn front_panel(names: &[String]) -> Option<(PatchPanel, HashMap<String, u32>)> {
+    let ports: Vec<(String, String, Vec<u32>)> = names
+        .iter()
+        .filter_map(|n| port_numbers(n).map(|(l, num)| (short_name(n), l, num)))
+        .filter(|(_, l, _)| speed_rank(l) > 0)
+        .collect();
+    let on_module = |num: &Vec<u32>| num.len() == 3 && num[1] != 0;
+    let slowest = ports.iter().filter(|(_, _, num)| !on_module(num)).map(|(_, l, _)| speed_rank(l)).min()?;
+    let (main, uplinks): (Vec<_>, Vec<_>) = ports.iter().partition(|(_, l, num)| !on_module(num) && speed_rank(l) == slowest);
+    let mut sockets: HashMap<String, u32> = HashMap::new();
+    let mut place = |list: &[&(String, String, Vec<u32>)], sizes: &[u32], start: u32| -> u32 {
+        let mut groups: Vec<Vec<u32>> = list.iter().map(|(_, _, num)| num[..num.len() - 1].to_vec()).collect();
+        groups.sort();
+        groups.dedup();
+        let size = round_up(list.iter().filter_map(|(_, _, num)| num.last().copied()).max().unwrap_or(0), sizes);
+        let mut offset = start;
+        for g in groups {
+            for (name, _, num) in list.iter().filter(|(_, _, num)| num[..num.len() - 1] == g[..]) {
+                if let Some(last) = num.last().filter(|l| **l > 0) {
+                    sockets.entry(name.clone()).or_insert(offset + last);
+                }
+            }
+            offset += size;
+        }
+        offset - start
+    };
+    let count = place(&main, &[8, 12, 16, 24, 48], 0).min(PANEL_MAX_PORTS);
+    let up = place(&uplinks, &[2, 4, 8], count).min(MAX_UPLINKS);
+    sockets.retain(|_, n| *n <= count + up);
+    let connector = if slowest <= 3 { Connector::Rj45 } else { Connector::Sfp };
+    (count > 0).then_some((PatchPanel { ports: count, connector, uplinks: up }, sockets))
+}
+
 // The diagram
 
 struct Node {
@@ -661,6 +731,7 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
     let mut nodes: Vec<Node> = vec![];
     let mut by_key: HashMap<String, usize> = HashMap::new();
     let mut slot = 0usize;
+    let mut cap_of: HashMap<usize, usize> = HashMap::new();
     let mut add = |doc: &mut Diagram, nodes: &mut Vec<Node>, name: &str, kind: &str| -> usize {
         let r = Rect { x: (slot % 6) as f64 * 200.0, y: (slot / 6) as f64 * 140.0, w: 120.0, h: 60.0 };
         slot += 1;
@@ -693,6 +764,7 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
         };
         let i = add(&mut doc, &mut nodes, &display_name(&c.hostname), &kind);
         by_key.insert(key, i);
+        cap_of.insert(i, captures.iter().position(|o| std::ptr::eq(o, c)).unwrap_or(0));
     }
     let find = |by_key: &HashMap<String, usize>, name: &str, cut: bool| -> Option<usize> {
         let key = name_key(name);
@@ -878,6 +950,31 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
             }
         }
     }
+    for (i, node) in nodes.iter().enumerate() {
+        let Some(d) = doc.device(node.dev).filter(|d| d.kind == "switch") else { continue };
+        let mut names: Vec<String> = d.ports.iter().map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect();
+        if let Some(c) = cap_of.get(&i).and_then(|c| captures.get(*c)) {
+            names.extend(c.interfaces.iter().map(|i| i.name.clone()));
+        }
+        let Some((panel, sockets)) = front_panel(&names) else { continue };
+        let Some(d) = doc.device_mut(node.dev) else { continue };
+        d.panel = Some(panel);
+        d.fit_panel();
+        for p in d.ports.iter_mut() {
+            if let Some(n) = sockets.get(&p.name) {
+                p.socket = *n;
+            }
+        }
+    }
+    let (mut x, mut y, mut row) = (0.0, 0.0, 0.0_f64);
+    for (i, d) in doc.devices.iter_mut().enumerate() {
+        if i > 0 && i % 6 == 0 {
+            (x, y, row) = (0.0, y + row + 80.0, 0.0);
+        }
+        (d.x, d.y) = (x, y);
+        x += d.w + 80.0;
+        row = row.max(d.h);
+    }
     doc
 }
 
@@ -1019,6 +1116,28 @@ mod tests {
         assert_eq!(device(&doc, "10.10.0.51").layer, hosts);
         assert_eq!(doc.devices.iter().filter(|d| d.layer == hosts).count(), 3);
         assert_eq!(doc.links.iter().filter(|l| l.layer == hosts).count(), 3);
+        let socket = |dev: &str, port: &str| device(&doc, dev).ports.iter().find(|p| p.name == port).map(|p| p.socket);
+        assert_eq!(device(&doc, "access1").panel, Some(PatchPanel { ports: 50, connector: Connector::Rj45, uplinks: 0 }));
+        assert_eq!((socket("access1", "Gi1/0/11"), socket("access1", "Gi1/0/49")), (Some(11), Some(49)));
+        assert_eq!(device(&doc, "core1").panel.map(|p| p.ports), Some(48));
+        assert_eq!(socket("core1", "Gi1/0/24"), Some(24));
+        assert!(device(&doc, "rtr1").panel.is_none());
+        assert!(device(&doc, "access1").ports.iter().all(|p| p.socket > 0));
+    }
+
+    #[test]
+    fn switch_fronts_tell_ports_from_uplinks() {
+        let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let (panel, sockets) = front_panel(&names(&["Gi1/0/3", "Gi1/0/20", "Te1/1/2", "Gi2/0/5", "Vlan10", "Po1"])).unwrap();
+        assert_eq!(panel, PatchPanel { ports: 48, connector: Connector::Rj45, uplinks: 2 });
+        assert_eq!((sockets["Gi1/0/3"], sockets["Gi2/0/5"], sockets["Te1/1/2"]), (3, 29, 50));
+        assert!(!sockets.contains_key("Po1"));
+        let (panel, sockets) = front_panel(&names(&["Fa0/1", "Fa0/24", "Gi0/1", "Gi0/2"])).unwrap();
+        assert_eq!(panel, PatchPanel { ports: 24, connector: Connector::Rj45, uplinks: 2 });
+        assert_eq!((sockets["Fa0/24"], sockets["Gi0/2"]), (24, 26));
+        let (panel, _) = front_panel(&names(&["Eth1/1", "Eth1/49"])).unwrap();
+        assert_eq!((panel.ports, panel.connector, panel.uplinks), (49, Connector::Sfp, 0));
+        assert!(front_panel(&names(&["Te1/1/1"])).is_none());
     }
 
     #[test]
