@@ -394,6 +394,7 @@ export default {
     "link.start": "Start",
     "link.styleHint": "New links use the style you set last.",
     "linkKind.capwap": "CAPWAP tunnel (AP to WLC)",
+    "linkKind.gre": "GRE tunnel",
     "linkKind.ipsec": "IPsec tunnel",
     "linkKind.l2": "Layer 2 (switched)",
     "linkKind.l3": "Layer 3 (routed)",

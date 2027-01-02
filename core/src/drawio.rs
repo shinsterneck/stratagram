@@ -331,6 +331,7 @@ fn link(out: &mut String, ctx: &Ctx, l: &Link, route: Option<Vec<Pt>>) {
             let dashed = match outer {
                 LinkKind::Vxlan | LinkKind::Sdwan => "dashed=1;",
                 LinkKind::Capwap => "dashed=1;dashPattern=1 2;",
+                LinkKind::Gre => "dashed=1;dashPattern=8 3 1 3;",
                 _ => "",
             };
             format!(

@@ -112,6 +112,7 @@
     "frame.drawn": "DRAWN",
     "frame.drawnBy": "Drawn by {value}",
     "frame.end": "End: {value}",
+    "frame.gre_tunnel": "GRE tunnel",
     "frame.incident": "INCIDENT",
     "frame.incidentId": "Incident {value}",
     "frame.installed_by": "INSTALLED BY",

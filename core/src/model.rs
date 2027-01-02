@@ -196,7 +196,7 @@ pub enum Routing {
 str_enum!(Routing { Straight => "straight", Orthogonal => "orthogonal", Around => "around" });
 
 /// What a link carries, shown by how its line is drawn (a double line for
-/// a trunk, a tunnel for IPsec and VXLAN) and by a tag on it.
+/// a trunk, a tunnel for IPsec, VXLAN and GRE) and by a tag on it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkKind {
@@ -206,6 +206,8 @@ pub enum LinkKind {
     Trunk,
     Ipsec,
     Vxlan,
+    /// Generic routing encapsulation: an unencrypted tunnel.
+    Gre,
     Sdwan,
     Mpls,
     /// Routed (layer 3) link.
@@ -219,7 +221,7 @@ pub enum LinkKind {
 }
 str_enum!(LinkKind {
     Plain => "plain", Trunk => "trunk", Ipsec => "ipsec", Vxlan => "vxlan", Sdwan => "sdwan", Mpls => "mpls", L3 => "l3",
-    L3Sub => "l3sub", Capwap => "capwap", L2 => "l2"
+    L3Sub => "l3sub", Capwap => "capwap", L2 => "l2", Gre => "gre"
 });
 
 impl LinkKind {
@@ -230,6 +232,7 @@ impl LinkKind {
             LinkKind::Trunk => "802.1Q",
             LinkKind::Ipsec => "IPsec",
             LinkKind::Vxlan => "VXLAN",
+            LinkKind::Gre => "GRE",
             LinkKind::Sdwan => "SD-WAN",
             LinkKind::Mpls => "MPLS",
             LinkKind::L3 => "L3",
@@ -257,7 +260,7 @@ impl LinkKind {
 
     /// Drawn as a tunnel: a band around the line.
     pub fn is_tunnel(self) -> bool {
-        matches!(self, LinkKind::Ipsec | LinkKind::Vxlan | LinkKind::Capwap)
+        matches!(self, LinkKind::Ipsec | LinkKind::Vxlan | LinkKind::Gre | LinkKind::Capwap)
     }
 
     fn is_plain(&self) -> bool {

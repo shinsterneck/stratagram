@@ -544,7 +544,7 @@ mod tests {
     fn link_types_survive_export_import_and_save() {
         let json = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/demo.stratagram")).unwrap();
         let mut demo = Diagram::from_json(&json).unwrap();
-        let kinds = [LinkKind::Trunk, LinkKind::Ipsec, LinkKind::Capwap, LinkKind::Vxlan, LinkKind::Sdwan, LinkKind::Mpls];
+        let kinds = [LinkKind::Trunk, LinkKind::Ipsec, LinkKind::Capwap, LinkKind::Vxlan, LinkKind::Gre, LinkKind::Sdwan, LinkKind::Mpls];
         for (l, k) in demo.links.iter_mut().zip(kinds.iter().cycle()) {
             l.style.kind = *k;
         }

@@ -223,6 +223,7 @@ pub fn kind_label_in(k: LinkKind, lang: crate::i18n::Language) -> &'static str {
         LinkKind::Trunk => lang.text("frame.802_1q_trunk"),
         LinkKind::Ipsec => lang.text("frame.ipsec_tunnel"),
         LinkKind::Vxlan => lang.text("frame.vxlan_tunnel"),
+        LinkKind::Gre => lang.text("frame.gre_tunnel"),
         LinkKind::Capwap => lang.text("frame.capwap_tunnel"),
         LinkKind::L2 => lang.text("frame.l2_switched"),
         LinkKind::Sdwan => "SD-WAN",
@@ -268,7 +269,7 @@ impl Out {
                 self.hline(x, x + w, y - 1.75, c, 1.5);
                 self.hline(x, x + w, y + 1.75, c, 1.5);
             }
-            LinkKind::Ipsec | LinkKind::Vxlan | LinkKind::Capwap => {
+            LinkKind::Ipsec | LinkKind::Vxlan | LinkKind::Gre | LinkKind::Capwap => {
                 let r = Rect { x, y: y - 5.0, w, h: 10.0 };
                 let (fill, stroke) = (Some(tint(c, 0.86)), Some(c.to_string()));
                 self.0.push(Prim::Rect { r, fill, stroke, width: 0.75, radius: 0.0, dash: k != LinkKind::Ipsec });
