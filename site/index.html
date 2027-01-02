@@ -329,6 +329,29 @@
       </div>
     </article>
 
+    <article class="feature">
+      <div class="text">
+        <p class="kicker">From actual configuration</p>
+        <h2>Show commands in, diagram out.</h2>
+        <p class="section-lead">Collect what your Cisco devices already print (running configurations, CDP and
+          LLDP neighbors, MAC address and ARP tables) and <b>File ▸ Import from Cisco…</b> draws the network from it:
+          devices, links, ports and the hosts behind them, laid out top down.</p>
+        <p class="note"><b>Documentation in minutes, help when things break.</b> Point it at the configurations of a
+          network that is already running, or one you have just finished setting up, and the documentation is drawn
+          before the change ticket is closed. When something is wrong, capture the neighbors and tables as they are
+          now and see where a link is missing, a cable sits in the wrong port or a host turned up somewhere it should
+          not be.</p>
+        <ul>
+          <li><b>Any capture</b>: single outputs or whole terminal sessions, several files at once; prompts tell the devices apart and each output is recognized by what it contains. IOS, IOS XE, NX-OS and ASA.</li>
+          <li><b>Real switch fronts</b>: switches get a front panel sized from their ports, and every line starts at the socket of its port, uplinks apart.</li>
+          <li><b>Links and line types</b>: from CDP and LLDP, from /30 and /31 networks between configurations, and from a device's own MAC address in another switch's table; trunks, routed and switched ports get their line types, port channel members their <code>Po</code> label.</li>
+          <li><b>Hosts on a layer of their own</b>, named by their IP address from the ARP tables; a port with many MAC addresses becomes one "N hosts" device.</li>
+          <li><b>From a script</b>: <code>stratagram --import-cisco site.stratagram *.txt</code>.</li>
+        </ul>
+      </div>
+      <figure class="shot"><a href="shots/cisco-import.png"><img src="shots/cisco-import.png" width="1000" height="848" loading="lazy" alt="A diagram imported from Cisco outputs: the firewall fw1 above the routers rtr1 and rtr2, the switch core1 with a 48-port front and the routers' lines in sockets 24 and 47, a port channel Po1 to access1, and below it an access point, a group of 6 hosts, an IP phone and two clients in their sockets"></a></figure>
+    </article>
+
   </section>
 
   <hr class="divider wrap">
