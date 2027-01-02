@@ -1,0 +1,17 @@
+rtr1#show cdp neighbors
+Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge
+                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone,
+                  D - Remote, C - CVTA, M - Two-port Mac Relay
+
+Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID
+core1.corp.example
+                 Gig 0/0/0         151             R S I  C9300-48P Gig 1/0/24
+
+Total cdp entries displayed : 1
+rtr1#show run | section interface|hostname
+hostname rtr1
+interface GigabitEthernet0/0/0
+ ip address 10.0.0.2 255.255.255.252
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.1 255.255.255.252
+rtr1#

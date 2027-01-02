@@ -325,6 +325,7 @@ export class App {
         const fileButton = b(tr("menu.file"), "", () => this.menu(fileButton, [
             canNew ? [tr("file.new"), "", () => this.newDiagram()] : undefined,
             this.host.open ? [tr("file.open"), "Ctrl+O", () => this.open()] : undefined,
+            canNew ? [tr("file.importCisco"), "", () => this.importCisco()] : undefined,
             [tr("file.save"), "Ctrl+S", () => this.save(false)],
             this.host.saveAs !== false ? [tr("file.saveAs"), "Ctrl+Shift+S", () => this.save(true)] : undefined,
             null,
@@ -806,6 +807,21 @@ export class App {
         if (!this.discardOk()) return
         const got = await this.host.open()
         if (got) this.showDiagram(got)
+    }
+
+    // A new diagram from Cisco configurations and CLI output in text files.
+    importCisco() {
+        if (!this.discardOk()) return
+        const input = h("input", { type: "file", multiple: true, accept: ".txt,.log,.cfg,.conf,text/plain" })
+        input.addEventListener("change", async () => {
+            const files = await Promise.all([...input.files].map(async f => [f.name, await f.text()]))
+            if (files.length === 0) return
+            this.forgetSheetViews()
+            const err = this.ctl.importCisco(JSON.stringify(files))
+            this.changed()
+            if (err === "") this.view.fit()
+        })
+        input.click()
     }
 
     // Open a diagram handed over from elsewhere ({json, name}), e.g. a file

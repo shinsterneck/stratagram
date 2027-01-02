@@ -90,7 +90,69 @@
 
   <section class="wrap" id="app-features">
 
-    <article class="feature">
+    <header class="center">
+      <p class="kicker">Features</p>
+      <h2>Everything at a glance.</h2>
+    </header>
+    <div class="glance">
+      <a class="card" href="#f-stencils">
+        <span class="icon" aria-hidden="true">◆</span>
+        <h3>Standardized stencils</h3>
+        <p>32 device types and eleven line types, the same shape, symbol and color in every diagram.</p>
+      </a>
+      <a class="card" href="#f-fast">
+        <span class="icon" aria-hidden="true">⚡</span>
+        <h3>Fast</h3>
+        <p>Quick add, connect by dragging, auto layout with lines that do not cross.</p>
+      </a>
+      <a class="card" href="#f-ports">
+        <span class="icon" aria-hidden="true">▦</span>
+        <h3>Down to the port</h3>
+        <p>Switch and patch panel fronts with numbered sockets, lines in the right port.</p>
+      </a>
+      <a class="card" href="#f-layers">
+        <span class="icon" aria-hidden="true">☰</span>
+        <h3>Layers</h3>
+        <p>Show what the audience needs: nested layers to show, hide and lock.</p>
+      </a>
+      <a class="card" href="#f-shared-layers">
+        <span class="icon" aria-hidden="true">⧉</span>
+        <h3>Shared layers</h3>
+        <p>One layer on several sheets: every stage of an upgrade, changed in one place.</p>
+      </a>
+      <a class="card" href="#f-deep-zoom">
+        <span class="icon" aria-hidden="true">⊕</span>
+        <h3>Deep zoom</h3>
+        <p>Zoom into a device to draw what is inside it, and back out.</p>
+      </a>
+      <a class="card" href="#f-hand-over">
+        <span class="icon" aria-hidden="true">▣</span>
+        <h3>Ready to hand over</h3>
+        <p>Frames with title, revision and legend; SVG, PNG, draw.io and CML exports.</p>
+      </a>
+      <a class="card" href="#f-themes">
+        <span class="icon" aria-hidden="true">◐</span>
+        <h3>Themes</h3>
+        <p>Light, dark and neon, on screen and in every export.</p>
+      </a>
+      <a class="card" href="#f-follow-cable">
+        <span class="icon" aria-hidden="true">↔</span>
+        <h3>Follow the cable</h3>
+        <p>Select or point at a line to see its ports and the run end to end.</p>
+      </a>
+      <a class="card" href="#f-languages">
+        <span class="icon" aria-hidden="true">文</span>
+        <h3>Languages</h3>
+        <p>English, Deutsch, 日本語 and 中文, device type names included.</p>
+      </a>
+      <a class="card" href="#f-from-config">
+        <span class="icon" aria-hidden="true">⌨</span>
+        <h3>From actual configuration</h3>
+        <p>Draw the network and its tunnels from Cisco configurations, CDP, LLDP, MAC and ARP tables.</p>
+      </a>
+    </div>
+
+    <article class="feature" id="f-stencils">
       <div class="text">
         <p class="kicker">Standardized stencils</p>
         <h2>32 device types, one look.</h2>
@@ -106,7 +168,7 @@
       <figure class="shot"><a href="shots/stencils.png"><img src="shots/stencils.png" width="1780" height="1608" loading="lazy" alt="A sheet of all built-in device stencils: router, OSPF router, BGP reflector, switch, load balancer, firewall, cloud proxy, WLAN controller, access points, server, client, internet, clouds and cloud providers, LAN, SAN, converged and AI fabrics, virtual switch and distributed virtual switch"></a></figure>
     </article>
 
-    <article class="feature flip">
+    <article class="feature flip" id="f-fast">
       <div class="text">
         <p class="kicker">Fast</p>
         <h2>From empty page to topology in one line.</h2>
@@ -133,7 +195,7 @@
       </figure>
     </article>
 
-    <article class="feature">
+    <article class="feature" id="f-ports">
       <div class="text">
         <p class="kicker">Down to the port</p>
         <h2>Switches and patch panels, front side up.</h2>
@@ -155,7 +217,7 @@
       </div>
     </article>
 
-    <article class="feature flip">
+    <article class="feature flip" id="f-layers">
       <div class="text">
         <p class="kicker">Layers</p>
         <h2>Show what the audience needs, keep the rest.</h2>
@@ -179,7 +241,34 @@
       </div>
     </article>
 
-    <article class="feature">
+    <article class="feature" id="f-shared-layers">
+      <div class="text">
+        <p class="kicker">Shared layers</p>
+        <h2>One network, every stage of the upgrade.</h2>
+        <p class="section-lead">Share a layer between sheets and it is the same on all of them: the WAN edge on one
+          layer, and a sheet for today, one for each migration step and one for the target. Change a firewall
+          on any sheet and every sheet shows it; what differs between them stays on each sheet's own layers.</p>
+        <ul>
+          <li><b>Share…</b> in the layers panel lists the other sheets' layers: pick one and it comes with its sub-layers and everything on them.</li>
+          <li><b>Each sheet decides</b> whether it shows, hides or locks a shared layer, and where it sits among its own.</li>
+          <li><b>Lines across</b>: a sheet's own devices connect to shared ones, and the line stays on that sheet.</li>
+          <li><b>Split off any time</b>: make a shared layer a sheet's own again, and the other sheets keep theirs.</li>
+        </ul>
+        <p><a href="editor/#file=../examples/berlin-upgrade.stratagram">Open the example</a>: Berlin HQ today and after the upgrade, sharing the layer Network.</p>
+      </div>
+      <div>
+        <div class="pair">
+          <figure class="shot"><a href="shots/shared-0.png"><img src="shots/shared-0.png" width="760" height="610" loading="lazy" alt="The sheet Today: the firewall fw-02 above the server room, where core-sw-02 connects three servers"></a></figure>
+          <figure class="shot"><a href="shots/shared-1.png"><img src="shots/shared-1.png" width="760" height="610" loading="lazy" alt="The sheet After the upgrade: the same firewall and WAN lines from the shared layer, and a server room with a wider core-sw-02 and a fourth server, esx-04"></a></figure>
+        </div>
+        <div class="pair" style="margin-top:8px">
+          <p class="caption" style="margin:0">Sheet "Today"</p>
+          <p class="caption" style="margin:0">Sheet "After the upgrade"</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="feature flip" id="f-deep-zoom">
       <div class="text">
         <p class="kicker">Deep zoom</p>
         <h2>Zoom into a device, keep drawing.</h2>
@@ -206,7 +295,7 @@
       </div>
     </article>
 
-    <article class="feature flip">
+    <article class="feature" id="f-hand-over">
       <div class="text">
         <p class="kicker">Ready to hand over</p>
         <h2>Frames, legends, exports.</h2>
@@ -222,7 +311,7 @@
       <figure class="shot"><a href="shots/hero-diagram.png"><img src="shots/hero-diagram.png" width="2816" height="1864" loading="lazy" alt="An exported PNG: the Berlin HQ network in a site frame with title, site code, legend of line types and the date of the last change"></a></figure>
     </article>
 
-    <article class="feature">
+    <article class="feature flip" id="f-themes">
       <div class="text">
         <p class="kicker">Themes</p>
         <h2>Light, dark, neon.</h2>
@@ -251,7 +340,7 @@
       </div>
     </article>
 
-    <article class="feature flip">
+    <article class="feature" id="f-follow-cable">
       <div class="text">
         <p class="kicker">Follow the cable</p>
         <h2>Which port, which cable?</h2>
@@ -266,7 +355,7 @@
       <figure class="shot"><a href="shots/follow-cable.png"><img src="shots/follow-cable.png" width="845" height="480" loading="lazy" alt="The uplink from core-01 to access-01 selected, its ports Te1/0/5 and Te1/1/1 lit up; the pointer on the line to srv-04 with a note: pp-r2-01 R4 to srv-04 eth0, end to end (2 cables) access-01 Gi1/0/4 to srv-04 eth0, L2 switched"></a></figure>
     </article>
 
-    <article class="feature">
+    <article class="feature flip" id="f-languages">
       <div class="text">
         <p class="kicker">Languages</p>
         <h2>English, Deutsch, 日本語, 中文.</h2>
@@ -302,30 +391,262 @@
       </div>
     </article>
 
-    <article class="feature flip">
+    <article class="feature" id="f-from-config">
       <div class="text">
-        <p class="kicker">Shared layers</p>
-        <h2>One network, every stage of the upgrade.</h2>
-        <p class="section-lead">Share a layer between sheets and it is the same on all of them: the WAN edge on one
-          layer, and a sheet for today, one for each migration step and one for the target. Change a firewall
-          on any sheet and every sheet shows it; what differs between them stays on each sheet's own layers.</p>
+        <p class="kicker">From actual configuration</p>
+        <h2>Show commands in, diagram out.</h2>
+        <p class="section-lead">Collect what your Cisco devices already print (running configurations, CDP and
+          LLDP neighbors, MAC address and ARP tables) and <b>File ▸ Import from Cisco…</b> draws the network from it:
+          devices, links, ports and the hosts behind them, laid out top down.</p>
+        <p class="note"><b>Documentation in minutes, help when things break.</b> Point it at the configurations of a
+          network that is already running, or one you have just finished setting up, and the documentation is drawn
+          before the change ticket is closed. When something is wrong, capture the neighbors and tables as they are
+          now and see where a link is missing, a cable sits in the wrong port or a host turned up somewhere it should
+          not be.</p>
         <ul>
-          <li><b>Share…</b> in the layers panel lists the other sheets' layers: pick one and it comes with its sub-layers and everything on them.</li>
-          <li><b>Each sheet decides</b> whether it shows, hides or locks a shared layer, and where it sits among its own.</li>
-          <li><b>Lines across</b>: a sheet's own devices connect to shared ones, and the line stays on that sheet.</li>
-          <li><b>Split off any time</b>: make a shared layer a sheet's own again, and the other sheets keep theirs.</li>
+          <li><b>Any capture</b>: single outputs or whole terminal sessions, several files at once; prompts tell the devices apart and each output is recognized by what it contains. IOS, IOS XE, NX-OS and ASA.</li>
+          <li><b>Real switch fronts</b>: switches get a front panel sized from their ports, and every line starts at the socket of its port, uplinks apart.</li>
+          <li><b>Links and line types</b>: from CDP and LLDP, from /30 and /31 (IPv6: /126 and /127) networks between configurations, and from a device's own MAC address in another switch's table; trunks, routed and switched ports get their line types, port channel members their <code>Po</code> label.</li>
+          <li><b>Hosts on a layer of their own</b>, named by their IP address from the ARP and IPv6 neighbor tables; a port with many MAC addresses becomes one "N hosts" device.</li>
+          <li><b>Tunnels on a layer of their own</b>: GRE and IPsec tunnel interfaces, crypto maps and VXLAN peers (<code>show nve peers</code> or static peers) become lines between the devices that own their ends; hide the layer to see just the cabling.</li>
+          <li><b>From a script</b>: <code>stratagram --import-cisco site.stratagram *.txt</code>.</li>
         </ul>
-        <p><a href="editor/#file=../examples/berlin-upgrade.stratagram">Open the example</a>: Berlin HQ today and after the upgrade, sharing the layer Network.</p>
       </div>
-      <div>
-        <div class="pair">
-          <figure class="shot"><a href="shots/shared-0.png"><img src="shots/shared-0.png" width="760" height="610" loading="lazy" alt="The sheet Today: the firewall fw-02 above the server room, where core-sw-02 connects three servers"></a></figure>
-          <figure class="shot"><a href="shots/shared-1.png"><img src="shots/shared-1.png" width="760" height="610" loading="lazy" alt="The sheet After the upgrade: the same firewall and WAN lines from the shared layer, and a server room with a wider core-sw-02 and a fourth server, esx-04"></a></figure>
-        </div>
-        <div class="pair" style="margin-top:8px">
-          <p class="caption" style="margin:0">Sheet "Today"</p>
-          <p class="caption" style="margin:0">Sheet "After the upgrade"</p>
-        </div>
+      <div class="compare">
+        <figure class="term scroll">
+          <figcaption class="bar">the input · 6 files from core1, access1, rtr1, rtr2 and fw1</figcaption>
+<pre><span class="c"># core1-running-config.txt</span>
+Building configuration...
+
+Current configuration : 4211 bytes
+!
+version 17.9
+hostname core1
+!
+ip routing
+!
+interface Port-channel1
+ description to access1
+ switchport trunk allowed vlan 10,20,100
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/1
+ description access1 Gi1/0/49
+ switchport trunk allowed vlan 10,20,100
+ switchport mode trunk
+ channel-group 1 mode active
+!
+interface GigabitEthernet1/0/2
+ description access1 Gi1/0/50
+ switchport mode trunk
+ channel-group 1 mode active
+!
+interface GigabitEthernet1/0/24
+ description rtr1 WAN
+ no switchport
+ ip address 10.0.0.1 255.255.255.252
+!
+interface GigabitEthernet1/0/47
+ description rtr2
+ switchport access vlan 100
+ switchport mode access
+!
+interface Vlan10
+ ip address 10.10.0.1 255.255.255.0
+!
+interface Vlan100
+ ip address 10.100.0.1 255.255.255.0
+!
+router ospf 1
+ network 10.0.0.0 0.0.0.3 area 0
+!
+end
+
+<span class="c"># core1-show.txt</span>
+<span class="p">core1#</span><span class="s">sh ip arp</span>
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.0.0.1                -   00a7.4201.0001  ARPA   GigabitEthernet1/0/24
+Internet  10.0.0.2               12   00c1.6402.0000  ARPA   GigabitEthernet1/0/24
+Internet  10.10.0.1               -   00a7.4201.0010  ARPA   Vlan10
+Internet  10.10.0.51              3   0050.5600.0051  ARPA   Vlan10
+Internet  10.10.0.60              0   0050.5600.0060  ARPA   Vlan10
+Internet  10.100.0.1              -   00a7.4201.0100  ARPA   Vlan100
+Internet  10.100.0.2              1   00c2.5503.0001  ARPA   Vlan100
+Internet  10.10.0.99              0   Incomplete      ARPA
+<span class="p">core1#</span><span class="s">show mac address-table</span>
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+ All    0100.0ccc.cccc    STATIC      CPU
+  10    0050.5600.0051    DYNAMIC     Po1
+  10    0050.5600.0060    DYNAMIC     Po1
+ 100    00c2.5503.0001    DYNAMIC     Gi1/0/47
+Total Mac Addresses for this criterion: 4
+<span class="p">core1#</span><span class="s"></span>
+
+<span class="c"># session-access1.log</span>
+<span class="p">access1&gt;</span><span class="s">enable</span>
+<span class="p">access1#</span><span class="s">terminal length 0</span>
+<span class="p">access1#</span><span class="s">show running-config</span>
+Building configuration...
+!
+hostname access1
+!
+interface Port-channel1
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/5
+ switchport access vlan 10
+ switchport voice vlan 20
+ switchport mode access
+!
+interface GigabitEthernet1/0/10
+ description AP floor 1
+ switchport trunk native vlan 30
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/11
+ switchport access vlan 10
+ switchport mode access
+!
+interface GigabitEthernet1/0/12
+ switchport access vlan 10
+ switchport mode access
+!
+interface GigabitEthernet1/0/20
+ switchport access vlan 10
+ switchport mode access
+!
+interface GigabitEthernet1/0/49
+ switchport mode trunk
+ channel-group 1 mode active
+!
+interface GigabitEthernet1/0/50
+ switchport mode trunk
+ channel-group 1 mode active
+!
+end
+
+<span class="p">access1#</span><span class="s">show cdp neighbors detail</span>
+-------------------------
+Device ID: core1.corp.example
+Entry address(es):
+  IP address: 10.10.0.1
+Platform: cisco C9300-48P,  Capabilities: Router Switch IGMP
+Interface: GigabitEthernet1/0/49,  Port ID (outgoing port): GigabitEthernet1/0/1
+Holdtime : 150 sec
+
+-------------------------
+Device ID: core1.corp.example
+Entry address(es):
+  IP address: 10.10.0.1
+Platform: cisco C9300-48P,  Capabilities: Router Switch IGMP
+Interface: GigabitEthernet1/0/50,  Port ID (outgoing port): GigabitEthernet1/0/2
+Holdtime : 150 sec
+
+-------------------------
+Device ID: AP-floor1
+Entry address(es):
+  IP address: 10.30.0.11
+Platform: cisco AIR-AP2802I-E-K9,  Capabilities: Router Trans-Bridge
+Interface: GigabitEthernet1/0/10,  Port ID (outgoing port): GigabitEthernet0
+Holdtime : 120 sec
+
+-------------------------
+Device ID: SEP001122334455
+Entry address(es):
+  IP address: 10.20.0.15
+Platform: Cisco IP Phone 8845,  Capabilities: Host Phone Two-port Mac Relay
+Interface: GigabitEthernet1/0/5,  Port ID (outgoing port): Port 1
+Holdtime : 160 sec
+
+
+Total cdp entries displayed : 4
+<span class="p">access1#</span><span class="s">show lldp neighbors</span>
+Capability codes:
+    (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device
+    (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
+
+Device ID           Local Intf     Hold-time  Capability      Port ID
+core1.corp.example  Gi1/0/49       120        B,R             Gi1/0/1
+
+Total entries displayed: 1
+<span class="p">access1#</span><span class="s">show mac address-table dynamic</span>
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+  10    0050.5600.0051    DYNAMIC     Gi1/0/11
+  10    0050.5600.0052    DYNAMIC     Gi1/0/12
+  20    0011.2233.4455    DYNAMIC     Gi1/0/5
+  10    0050.5600.0101    DYNAMIC     Gi1/0/20
+  10    0050.5600.0102    DYNAMIC     Gi1/0/20
+  10    0050.5600.0103    DYNAMIC     Gi1/0/20
+  10    0050.5600.0104    DYNAMIC     Gi1/0/20
+  10    0050.5600.0105    DYNAMIC     Gi1/0/20
+  10    0050.5600.0106    DYNAMIC     Gi1/0/20
+  30    00b0.0c0a.0011    DYNAMIC     Gi1/0/10
+  10    00a7.4201.0010    DYNAMIC     Po1
+Total Mac Addresses for this criterion: 11
+<span class="p">access1#</span><span class="s">exit</span>
+
+<span class="c"># rtr1.txt</span>
+<span class="p">rtr1#</span><span class="s">show cdp neighbors</span>
+Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge
+                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone,
+                  D - Remote, C - CVTA, M - Two-port Mac Relay
+
+Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID
+core1.corp.example
+                 Gig 0/0/0         151             R S I  C9300-48P Gig 1/0/24
+
+Total cdp entries displayed : 1
+<span class="p">rtr1#</span><span class="s">show run | section interface|hostname</span>
+hostname rtr1
+interface GigabitEthernet0/0/0
+ ip address 10.0.0.2 255.255.255.252
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.1 255.255.255.252
+<span class="p">rtr1#</span><span class="s"></span>
+
+<span class="c"># rtr2.cfg</span>
+hostname rtr2
+!
+no cdp run
+!
+interface GigabitEthernet0/0
+ ip address 10.100.0.2 255.255.255.0
+!
+ip route 0.0.0.0 0.0.0.0 10.100.0.1
+!
+<span class="p">rtr2#</span><span class="s">show ip arp</span>
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.100.0.1              2   00a7.4201.0100  ARPA   GigabitEthernet0/0
+Internet  10.100.0.2              -   00c2.5503.0001  ARPA   GigabitEthernet0/0
+
+<span class="c"># fw1.txt</span>
+: Saved
+:
+ASA Version 9.16(4)
+!
+hostname fw1
+!
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 198.51.100.2 255.255.255.0
+!
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 203.0.113.2 255.255.255.252
+!</pre>
+        </figure>
+        <figure class="shot"><a href="shots/cisco-import.png"><img src="shots/cisco-import.png" width="1000" height="848" loading="lazy" alt="A diagram imported from Cisco outputs: the firewall fw1 above the routers rtr1 and rtr2, the switch core1 with a 48-port front and the routers' lines in sockets 24 and 47, a port channel Po1 to access1, and below it an access point, a group of 6 hosts, an IP phone and two clients in their sockets"></a></figure>
+        <p class="caption">Above, the captures as they were imported; below, the diagram drawn from them.</p>
       </div>
     </article>
 

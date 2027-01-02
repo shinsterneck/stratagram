@@ -164,6 +164,7 @@ ApplicationWindow {
     // actions
     Action { id: actNew; text: win.translate("file.new"); shortcut: StandardKey.New; onTriggered: guard(() => { ctl.newDiagram(); forgetSheetViews(); canvas.fit() }) }
     Action { id: actOpen; text: win.translate("file.open"); shortcut: StandardKey.Open; onTriggered: openFile() }
+    Action { id: actImportCisco; text: win.translate("file.importCisco"); onTriggered: guard(() => { ciscoDlg.currentFolder = ctl.fileFolder(); ciscoDlg.open() }) }
     Action { id: actSave; text: win.translate("file.save"); shortcut: StandardKey.Save; onTriggered: save() }
     Action { id: actSaveAs; text: win.translate("file.saveAs"); shortcut: "Ctrl+Shift+S"; onTriggered: saveAs() }
     Action {
@@ -354,6 +355,7 @@ ApplicationWindow {
                         }
                         MenuItem { action: actNew }
                         MenuItem { action: actOpen }
+                        MenuItem { action: actImportCisco }
                         MenuItem { action: actSave }
                         MenuItem { action: actSaveAs }
                         MenuSeparator {}
@@ -698,6 +700,18 @@ ApplicationWindow {
         fileMode: FileDialog.OpenFile
         nameFilters: win.openFilters
         onAccepted: { if (ctl.open(selectedFile)) { forgetSheetViews(); canvas.fit() } canvas.forceActiveFocus() }
+    }
+
+    // Cisco configurations and CLI output, several at once.
+    FileDialog {
+        id: ciscoDlg
+        title: win.translate("dialog.importCisco")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [win.translate("filter.cisco"), win.translate("desktop.allFiles")]
+        onAccepted: {
+            if (ctl.importCisco(JSON.stringify(selectedFiles.map(u => u.toString())))) { forgetSheetViews(); canvas.fit() }
+            canvas.forceActiveFocus()
+        }
     }
 
     FileDialog {

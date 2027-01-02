@@ -55,3 +55,9 @@ json.dump(s, open(sys.argv[3], "w"))' examples/berlin-upgrade.stratagram "$sheet
     rm -f "$tmp"
     magick "shots/shared-$sheet.png" -gravity NorthEast -crop 1320x1060+40+400 +repage -resize 760x "shots/shared-$sheet.png"
 done
+# A diagram imported from the Cisco sample captures.
+tmp=$(mktemp --suffix=.stratagram)
+$bin --import-cisco "$tmp" ../core/tests/cisco/*
+$bin --export-png "$tmp" shots/cisco-import.png 2
+rm -f "$tmp"
+magick shots/cisco-import.png -resize 1000x shots/cisco-import.png

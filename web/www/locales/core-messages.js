@@ -63,6 +63,8 @@ export default {
     "netbox.locations": ", and a sheet for each of its {count} locations",
     "netbox.importedSite": "Imported {devices} devices and {links} links of {site} from NetBox{locations}.",
     "netbox.imported": "Imported {devices} devices and {links} links from NetBox{locations}.",
+    "cisco.imported": "Imported {devices} devices and {links} links from Cisco outputs.",
+    "cisco.empty": "Nothing in these files reads as Cisco output.",
     "netbox.locationRenamed": "{count} location sheet renamed.",
     "netbox.locationsRenamed": "{count} location sheets renamed.",
     "netbox.locationAdded": "{count} new location sheet added.",

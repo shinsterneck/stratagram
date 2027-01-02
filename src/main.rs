@@ -75,6 +75,9 @@ fn run_cli(args: &[String]) -> Option<i32> {
     if mode == "--layout" {
         return Some(run_layout(args, lang, content));
     }
+    if mode == "--import-cisco" {
+        return Some(run_import_cisco(args, lang, content));
+    }
     if !mode.starts_with("--export-") {
         return None;
     }
@@ -160,6 +163,37 @@ fn run_layout(args: &[String], lang: Language, content: Language) -> i32 {
     match result {
         Ok(n) => {
             println!("{}", lang.format("cli.arranged", &[("count", &n.to_string()), ("kind", kind), ("output", output)]));
+            0
+        }
+        Err(e) => {
+            eprintln!("stratagram: {e}");
+            1
+        }
+    }
+}
+
+/// `--import-cisco OUT FILE...`: a diagram from Cisco configurations and
+/// CLI output, laid out, written to OUT.
+fn run_import_cisco(args: &[String], lang: Language, content: Language) -> i32 {
+    let usage = lang.text("cli.usage");
+    let (Some(output), inputs) = (args.get(2), args.get(3..).unwrap_or_default()) else {
+        eprintln!("{usage}");
+        return 2;
+    };
+    if inputs.is_empty() {
+        eprintln!("{usage}");
+        return 2;
+    }
+    let mut ed = editor::Editor::default();
+    ed.language = content;
+    let paths: Vec<std::path::PathBuf> = inputs.iter().map(std::path::PathBuf::from).collect();
+    let result = ed.import_cisco_files(&paths).and_then(|()| {
+        std::fs::write(output, ed.document_json()).map_err(|e| lang.format("cli.write", &[("path", output), ("error", &e.to_string())]))
+    });
+    match result {
+        Ok(()) => {
+            let (devices, links) = (ed.doc.devices.len().to_string(), ed.doc.links.len().to_string());
+            println!("{}", lang.format("cli.imported", &[("devices", &devices), ("links", &links), ("output", output)]));
             0
         }
         Err(e) => {

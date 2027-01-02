@@ -175,6 +175,8 @@ pub mod qobject {
         #[qinvokable]
         fn open(self: Pin<&mut DiagramController>, url: &QUrl) -> bool;
         #[qinvokable]
+        fn import_cisco(self: Pin<&mut DiagramController>, urls: &QString) -> bool;
+        #[qinvokable]
         fn save(self: Pin<&mut DiagramController>) -> bool;
         #[qinvokable]
         fn save_as(self: Pin<&mut DiagramController>, url: &QUrl) -> bool;
@@ -681,6 +683,17 @@ impl qobject::DiagramController {
             return false;
         };
         self.open_path(path)
+    }
+
+    /// A new diagram from Cisco configurations and CLI output: `urls` is a
+    /// JSON list of the files' URLs.
+    pub fn import_cisco(mut self: Pin<&mut Self>, urls: &QString) -> bool {
+        let urls: Vec<String> = serde_json::from_str(&urls.to_string()).unwrap_or_default();
+        let paths: Vec<PathBuf> = urls.iter().filter_map(|u| url_to_path(&QUrl::from(&QString::from(u.as_str())))).collect();
+        if paths.is_empty() {
+            return false;
+        }
+        self.as_mut().edit(|e| e.import_cisco_files(&paths)).is_ok()
     }
 
     fn open_path(mut self: Pin<&mut Self>, path: PathBuf) -> bool {

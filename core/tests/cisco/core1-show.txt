@@ -1,0 +1,22 @@
+core1#sh ip arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.0.0.1                -   00a7.4201.0001  ARPA   GigabitEthernet1/0/24
+Internet  10.0.0.2               12   00c1.6402.0000  ARPA   GigabitEthernet1/0/24
+Internet  10.10.0.1               -   00a7.4201.0010  ARPA   Vlan10
+Internet  10.10.0.51              3   0050.5600.0051  ARPA   Vlan10
+Internet  10.10.0.60              0   0050.5600.0060  ARPA   Vlan10
+Internet  10.100.0.1              -   00a7.4201.0100  ARPA   Vlan100
+Internet  10.100.0.2              1   00c2.5503.0001  ARPA   Vlan100
+Internet  10.10.0.99              0   Incomplete      ARPA
+core1#show mac address-table
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+ All    0100.0ccc.cccc    STATIC      CPU
+  10    0050.5600.0051    DYNAMIC     Po1
+  10    0050.5600.0060    DYNAMIC     Po1
+ 100    00c2.5503.0001    DYNAMIC     Gi1/0/47
+Total Mac Addresses for this criterion: 4
+core1#
