@@ -1,0 +1,45 @@
+Building configuration...
+
+Current configuration : 4211 bytes
+!
+version 17.9
+hostname core1
+!
+ip routing
+!
+interface Port-channel1
+ description to access1
+ switchport trunk allowed vlan 10,20,100
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/1
+ description access1 Gi1/0/49
+ switchport trunk allowed vlan 10,20,100
+ switchport mode trunk
+ channel-group 1 mode active
+!
+interface GigabitEthernet1/0/2
+ description access1 Gi1/0/50
+ switchport mode trunk
+ channel-group 1 mode active
+!
+interface GigabitEthernet1/0/24
+ description rtr1 WAN
+ no switchport
+ ip address 10.0.0.1 255.255.255.252
+!
+interface GigabitEthernet1/0/47
+ description rtr2
+ switchport access vlan 100
+ switchport mode access
+!
+interface Vlan10
+ ip address 10.10.0.1 255.255.255.0
+!
+interface Vlan100
+ ip address 10.100.0.1 255.255.255.0
+!
+router ospf 1
+ network 10.0.0.0 0.0.0.3 area 0
+!
+end

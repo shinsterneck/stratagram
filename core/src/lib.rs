@@ -7,6 +7,7 @@
 //! shapes, frames, and SVG and draw.io export and import. The desktop app
 //! (Qt) and the browser editor are thin layers over [`editor::Editor`].
 
+pub mod cisco;
 pub mod cml;
 pub mod config;
 pub mod drawio;

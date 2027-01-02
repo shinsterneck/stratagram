@@ -371,6 +371,13 @@ impl Stratagram {
         self.editor.import_netbox(json, options).err().unwrap_or_default()
     }
 
+    /// A new diagram from Cisco configurations and CLI output: `files` is
+    /// a JSON list of [file name, contents]. Returns "" or what went wrong.
+    #[wasm_bindgen(js_name = importCisco)]
+    pub fn import_cisco(&mut self, files: &str) -> String {
+        self.editor.import_cisco_json(files).err().unwrap_or_default()
+    }
+
     #[wasm_bindgen(js_name = netboxTree)]
     pub fn netbox_tree(&self, json: &str, options: &str) -> String {
         self.editor.netbox_tree(json, options).unwrap_or_default()

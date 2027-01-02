@@ -4780,6 +4780,52 @@ impl Editor {
         }
     }
 
+    // Cisco
+
+    /// A new diagram from what Cisco devices print (see `crate::cisco`):
+    /// `files` are (file name, contents) pairs of configurations and CLI
+    /// output. Laid out top down, with the default frame; unsaved.
+    pub fn import_cisco(&mut self, files: &[(String, String)]) -> Result<(), String> {
+        let captures: Vec<crate::cisco::Capture> = files.iter().flat_map(|(name, text)| crate::cisco::parse(name, text)).collect();
+        if captures.is_empty() {
+            self.status = "Nothing in these files reads as Cisco output.".into();
+            return Err(self.language.text("cisco.empty").into());
+        }
+        let doc = crate::cisco::diagram(&captures, self.language);
+        self.new_diagram();
+        let frame = self.doc.layers.iter().find(|l| l.frame.is_some()).cloned();
+        self.set_sheets(vec![doc], 0);
+        self.dress_netbox_sheet(frame, "");
+        let (devices, links) = (self.doc.devices.len(), self.doc.links.len());
+        self.undo.clear();
+        self.redo.clear();
+        self.path = None;
+        self.dirty = true;
+        self.status = format!("Imported {devices} devices and {links} links from Cisco outputs.");
+        Ok(())
+    }
+
+    /// [`Editor::import_cisco`] with the files as a JSON list of [file
+    /// name, contents].
+    pub fn import_cisco_json(&mut self, files: &str) -> Result<(), String> {
+        let files: Vec<(String, String)> = serde_json::from_str(files).map_err(|e| e.to_string())?;
+        self.import_cisco(&files)
+    }
+
+    /// [`Editor::import_cisco`] from files on disk (read as UTF-8, bad
+    /// bytes replaced).
+    pub fn import_cisco_files(&mut self, paths: &[PathBuf]) -> Result<(), String> {
+        let mut files = vec![];
+        for path in paths {
+            let bytes = std::fs::read(path).map_err(|e| self.io_error("cli.read", path, e))?;
+            let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+            files.push((name, String::from_utf8_lossy(&bytes).into_owned()));
+        }
+        self.import_cisco(&files)?;
+        self.last_dir = paths.first().and_then(|p| p.parent()).map(Path::to_path_buf);
+        Ok(())
+    }
+
     /// Bring the diagram up to date with NetBox (the same input as
     /// `import_netbox`); undoable. Nothing already placed moves. Every
     /// sheet from NetBox is refreshed (the first one counts as the site's
