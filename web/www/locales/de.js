@@ -399,6 +399,7 @@ export default {
     "link.start": "Anfang",
     "link.styleHint": "Neue Verbindungen nutzen den zuletzt eingestellten Stil.",
     "linkKind.capwap": "CAPWAP-Tunnel (AP zu WLC)",
+    "linkKind.gre": "GRE-Tunnel",
     "linkKind.ipsec": "IPsec-Tunnel",
     "linkKind.l2": "Layer 2 (geswitcht)",
     "linkKind.l3": "Layer 3 (geroutet)",

@@ -117,6 +117,7 @@
     "frame.drawn": "作図",
     "frame.drawnBy": "作図: {value}",
     "frame.end": "終了: {value}",
+    "frame.gre_tunnel": "GRE トンネル",
     "frame.incident": "インシデント",
     "frame.incidentId": "インシデント {value}",
     "frame.installed_by": "施工者",

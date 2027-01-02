@@ -45,7 +45,7 @@ const STYLES = ["solid", "dashed", "dotted"]
 const ROUTINGS = [["straight", "style.straight"], ["orthogonal", "style.orthogonal"], ["around", "style.around"]]
 const SIDES = ["top", "right", "bottom", "left"]
 const LINK_KINDS = [["plain", "linkKind.plain"], ["trunk", "linkKind.trunk"], ["ipsec", "linkKind.ipsec"], ["vxlan", "linkKind.vxlan"],
-                    ["sdwan", "term.sdwan"], ["mpls", "term.mpls"], ["l2", "linkKind.l2"], ["l3", "linkKind.l3"],
+                    ["gre", "linkKind.gre"], ["sdwan", "term.sdwan"], ["mpls", "term.mpls"], ["l2", "linkKind.l2"], ["l3", "linkKind.l3"],
                     ["l3sub", "linkKind.l3sub"], ["capwap", "linkKind.capwap"]]
 
 export const HELP = [

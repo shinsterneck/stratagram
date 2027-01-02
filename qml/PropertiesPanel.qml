@@ -217,8 +217,8 @@ Pane {
         noc: ["operational", "degraded", "outage", "maintenance"]
     })[frameTemplate] || null
     function setFrame(key, value) { ctl.setFrame(key, String(value)) }
-    readonly property var linkKinds: ["plain", "trunk", "ipsec", "vxlan", "sdwan", "mpls", "l2", "l3", "l3sub", "capwap"]
-    readonly property var linkKindNames: ["linkKind.plain", "linkKind.trunk", "linkKind.ipsec", "linkKind.vxlan", "term.sdwan", "term.mpls",
+    readonly property var linkKinds: ["plain", "trunk", "ipsec", "vxlan", "gre", "sdwan", "mpls", "l2", "l3", "l3sub", "capwap"]
+    readonly property var linkKindNames: ["linkKind.plain", "linkKind.trunk", "linkKind.ipsec", "linkKind.vxlan", "linkKind.gre", "term.sdwan", "term.mpls",
                                          "linkKind.l2", "linkKind.l3", "linkKind.l3sub",
                                          "linkKind.capwap"]
 

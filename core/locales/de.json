@@ -117,6 +117,7 @@
     "frame.drawn": "GEZEICHNET",
     "frame.drawnBy": "Gezeichnet von {value}",
     "frame.end": "Ende: {value}",
+    "frame.gre_tunnel": "GRE-Tunnel",
     "frame.incident": "VORFALL",
     "frame.incidentId": "Vorfall {value}",
     "frame.installed_by": "INSTALLIERT VON",

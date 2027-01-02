@@ -399,6 +399,7 @@ export default {
     "link.start": "始点",
     "link.styleHint": "新しいリンクには最後に設定したスタイルが使われます。",
     "linkKind.capwap": "CAPWAP トンネル (AP から WLC)",
+    "linkKind.gre": "GRE トンネル",
     "linkKind.ipsec": "IPsec トンネル",
     "linkKind.l2": "レイヤー 2 (スイッチング)",
     "linkKind.l3": "レイヤー 3 (ルーティング)",
