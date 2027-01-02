@@ -16,18 +16,18 @@
 //!
 //! Devices are the captured ones and the neighbors CDP and LLDP report;
 //! links are the CDP and LLDP neighborships, one per pair of ports however
-//! often they are reported, plus routed point-to-point links (/30, /31)
+//! often they are reported, plus routed point-to-point links (/30 and /31, /126 and /127)
 //! between the configurations where no neighborship shows them. Line types
 //! come from the configuration: trunks, routed interfaces, routed
 //! subinterfaces over a trunk and access ports. Port channels name their
 //! member links. What the MAC address tables show on edge ports (not
 //! trunks, not towards a neighbor) becomes a host per MAC address, named by
-//! its IP address from any ARP table, on a layer of its own; a port with
+//! its IP address from any ARP or IPv6 neighbor table (IPv4 first), on a layer of its own; a port with
 //! many MAC addresses gets one device for all of them. A MAC address of a
 //! captured device (its own ARP entries) links that device instead.
 
 use std::collections::{HashMap, HashSet};
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use crate::i18n::Language;
 use crate::model::{Connector, Diagram, Endpoint, Id, LinkKind, LinkStyle, MAX_UPLINKS, PANEL_MAX_PORTS, PatchPanel, Rect, Side};
@@ -54,7 +54,7 @@ pub struct Interface {
     pub name: String,
     pub description: String,
     pub mode: Mode,
-    pub addresses: Vec<(Ipv4Addr, u8)>,
+    pub addresses: Vec<(IpAddr, u8)>,
     pub channel_group: Option<u32>,
     /// Has 802.1Q subinterfaces (router on a stick).
     pub subinterfaces: bool,
@@ -94,7 +94,7 @@ pub struct MacEntry {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArpEntry {
-    pub ip: Ipv4Addr,
+    pub ip: IpAddr,
     pub mac: String,
     pub interface: String,
     /// One of the device's own addresses.
@@ -181,12 +181,15 @@ fn parse_lines(lines: &[&str]) -> Capture {
     c.neighbors.extend(parse_cdp_detail(lines));
     c.neighbors.extend(parse_lldp_detail(lines));
     c.neighbors.extend(parse_tables(lines));
+    let mut address: Option<&str> = None;
     for line in lines {
         if let Some(m) = mac_entry(line) {
             c.macs.push(m);
-        } else if let Some(a) = arp_entry(line) {
+        } else if let Some(a) = arp_entry(line).or_else(|| address.and_then(|ip| arp_entry(&format!("{ip} {line}")))) {
             c.arp.push(a);
         }
+        let t = line.trim();
+        address = (!t.contains(char::is_whitespace) && t.parse::<Ipv6Addr>().is_ok()).then_some(t);
     }
     c
 }
@@ -350,14 +353,27 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
             ["no", "switchport"] => i.mode = Mode::Routed,
             ["channel-group", n, ..] => i.channel_group = n.parse().ok(),
             ["nameif", ..] => firewall = true,
+            ["ipv6", "address", addr, rest @ ..] => {
+                let parsed = addr.split_once('/').and_then(|(a, len)| a.parse::<Ipv6Addr>().ok().zip(len.parse::<u8>().ok()));
+                if let Some((a, len)) = parsed
+                    && !rest.iter().any(|w| w.eq_ignore_ascii_case("link-local"))
+                    && !link_local(&a)
+                {
+                    i.addresses.push((IpAddr::V6(a), len));
+                    if i.mode == Mode::Unknown {
+                        i.mode = Mode::Routed;
+                    }
+                }
+            }
             ["ip" | "ipv4", "address", addr, rest @ ..] => {
                 let parsed = match addr.split_once('/') {
                     Some((a, len)) => a.parse().ok().zip(len.parse().ok()),
                     None => addr.parse().ok().zip(rest.first().and_then(|m| m.parse::<Ipv4Addr>().ok()).map(|m| u32::from(m).count_ones() as u8)),
                 };
-                if let Some(a) = parsed
+                if let Some((a, len)) = parsed
                     && !rest.contains(&"secondary")
                 {
+                    let a = (IpAddr::V4(a), len);
                     i.addresses.push(a);
                     if i.mode == Mode::Unknown {
                         i.mode = Mode::Routed;
@@ -575,7 +591,7 @@ fn interface_words_rev<'a>(words: &'a [&'a str]) -> Option<(String, &'a [&'a str
 fn mac_entry(line: &str) -> Option<MacEntry> {
     let words: Vec<&str> = line.split_whitespace().collect();
     let macs: Vec<String> = words.iter().filter_map(|w| mac(w)).collect();
-    if macs.len() != 1 || words.iter().any(|w| w.parse::<Ipv4Addr>().is_ok()) {
+    if macs.len() != 1 || words.iter().any(|w| w.parse::<IpAddr>().is_ok()) {
         return None;
     }
     let dynamic = words.iter().any(|w| {
@@ -592,9 +608,9 @@ fn mac_entry(line: &str) -> Option<MacEntry> {
 
 fn arp_entry(line: &str) -> Option<ArpEntry> {
     let words: Vec<&str> = line.split_whitespace().collect();
-    let ip = words.iter().find_map(|w| w.parse::<Ipv4Addr>().ok())?;
+    let ip = words.iter().find_map(|w| w.parse::<IpAddr>().ok())?;
     let hw = words.iter().find_map(|w| mac(w))?;
-    if words.iter().any(|w| w.eq_ignore_ascii_case("incomplete")) {
+    if words.iter().any(|w| w.eq_ignore_ascii_case("incomplete") || w.eq_ignore_ascii_case("incmp")) {
         return None;
     }
     let first = words.first()?.to_ascii_lowercase();
@@ -605,7 +621,11 @@ fn arp_entry(line: &str) -> Option<ArpEntry> {
         .find(|w| {
             w.starts_with(|c: char| c.is_ascii_alphabetic())
                 && mac(w).is_none()
-                && !matches!(w.to_ascii_lowercase().as_str(), "internet" | "arpa" | "dynamic" | "static" | "alias" | "interface")
+                && w.parse::<IpAddr>().is_err()
+                && !matches!(
+                    w.to_ascii_lowercase().as_str(),
+                    "internet" | "arpa" | "dynamic" | "static" | "alias" | "interface" | "reach" | "stale" | "delay" | "probe" | "icmpv6" | "other" | "static-ip"
+                )
         })
         .map(|w| if physical(w) || w.chars().any(|c| c.is_ascii_digit()) { short_name(w) } else { w.to_string() })
         .unwrap_or_default();
@@ -823,17 +843,17 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
         }
     }
 
-    let addresses: Vec<(usize, &Interface, Ipv4Addr, u8)> = captures
+    let addresses: Vec<(usize, &Interface, IpAddr, u8)> = captures
         .iter()
         .flat_map(|c| {
             let me = by_key[&name_key(&c.hostname)];
             c.interfaces.iter().flat_map(move |i| i.addresses.iter().map(move |(a, len)| (me, i, *a, *len)))
         })
-        .filter(|(_, _, _, len)| *len >= 30)
+        .filter(|(_, _, a, len)| *len >= if a.is_ipv4() { 30 } else { 126 })
         .collect();
     for (x, (a, ia, addr_a, len)) in addresses.iter().enumerate() {
         for (b, ib, addr_b, len_b) in &addresses[x + 1..] {
-            if a == b || len != len_b || network(*addr_a, *len) != network(*addr_b, *len) {
+            if a == b || len != len_b || addr_a.is_ipv4() != addr_b.is_ipv4() || network(*addr_a, *len) != network(*addr_b, *len) {
                 continue;
             }
             if paired.contains(&((*a).min(*b), (*a).max(*b))) || linked.contains(&(*a, ia.name.clone())) || linked.contains(&(*b, ib.name.clone())) {
@@ -846,7 +866,13 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
         }
     }
 
-    let ip_of: HashMap<String, Ipv4Addr> = captures.iter().flat_map(|c| &c.arp).filter(|a| !a.own).map(|a| (a.mac.clone(), a.ip)).collect();
+    let mut ip_of: HashMap<String, IpAddr> = HashMap::new();
+    for a in captures.iter().flat_map(|c| &c.arp).filter(|a| !a.own && !matches!(a.ip, IpAddr::V6(v6) if link_local(&v6))) {
+        let better = ip_of.get(&a.mac).is_none_or(|old| old.is_ipv6() && a.ip.is_ipv4());
+        if better {
+            ip_of.insert(a.mac.clone(), a.ip);
+        }
+    }
     let own_mac: HashMap<String, (usize, String)> = captures
         .iter()
         .flat_map(|c| {
@@ -989,9 +1015,17 @@ fn merge_same_hosts(captures: &mut Vec<Capture>) {
     *captures = out;
 }
 
-fn network(a: Ipv4Addr, len: u8) -> u32 {
-    let mask = if len == 0 { 0 } else { u32::MAX << (32 - len as u32) };
-    u32::from(a) & mask
+fn network(a: IpAddr, len: u8) -> u128 {
+    let (bits, width) = match a {
+        IpAddr::V4(v4) => (u32::from(v4) as u128, 32),
+        IpAddr::V6(v6) => (u128::from(v6), 128),
+    };
+    let len = (len as u32).min(width);
+    if len == 0 { 0 } else { bits >> (width - len) }
+}
+
+fn link_local(a: &Ipv6Addr) -> bool {
+    a.segments()[0] & 0xffc0 == 0xfe80
 }
 
 /// How an interface of `c` carries traffic: its mode, else its port
@@ -1159,5 +1193,32 @@ Device-ID          Local Intrfce  Hldtme Capability  Platform      Port ID\nspin
         let names: Vec<&str> = doc.devices.iter().map(|d| d.name.as_str()).collect();
         assert_eq!(names, ["leaf1", "spine1", "esx01", "spine2"]);
         assert_eq!(doc.devices[0].kind, "switch");
+    }
+
+    #[test]
+    fn ipv6_links_and_neighbors() {
+        let text = "r1# show running-config\nhostname r1\ninterface GigabitEthernet0/0/0\n ipv6 address FE80::1 link-local\n ipv6 address 2001:DB8:0:1::/127\n\
+interface GigabitEthernet0/0/1\n ipv6 address 2001:DB8:AA::1/64\n\
+r2# show running-config\nhostname r2\ninterface GigabitEthernet0/0\n ipv6 address 2001:db8:0:1::1/127\n\
+interface GigabitEthernet0/1\n ipv6 address 2001:db8:aa::2/64\n\
+sw1# show mac address-table\n  10    0050.5600.0061    DYNAMIC     Gi1/0/5\n  10    0050.5600.0062    DYNAMIC     Gi1/0/6\n  10    0050.5600.0063    DYNAMIC     Gi1/0/7\n\
+sw1# show ipv6 neighbors\nIPv6 Address                              Age Link-layer Addr State Interface\n\
+FE80::250:56FF:FE00:61                      0 0050.5600.0061  STALE Vl10\n2001:DB8:10::61                             0 0050.5600.0061  REACH Vl10\n\
+2001:DB8:10::62                             0 0050.5600.0062  INCMP Vl10\n\
+sw1# show ip arp\nInternet  10.10.0.62              3   0050.5600.0062  ARPA   Vlan10\n\
+sw2# show ipv6 neighbor\nAddress         Age       MAC Address     Pref Source     Interface\n2001:db8:10::63\n    00:01:23  0050.5600.0063  50   icmpv6     Vlan10\n";
+        let caps = parse("v6.txt", text);
+        assert_eq!(caps.len(), 4);
+        assert_eq!(caps[0].interfaces[0].addresses, [("2001:db8:0:1::".parse().unwrap(), 127)]);
+        assert_eq!(caps[0].interfaces[0].mode, Mode::Routed);
+        assert_eq!(caps[2].arp.len(), 3);
+        assert_eq!((caps[3].arp[0].ip.to_string().as_str(), caps[3].arp[0].interface.as_str()), ("2001:db8:10::63", "Vl10"));
+        assert!(caps[2].macs.len() == 3 && caps[3].macs.is_empty());
+        let doc = diagram(&caps, Language::English);
+        assert_eq!(doc.links.len(), 1 + 3);
+        let names: Vec<&str> = doc.devices.iter().map(|d| d.name.as_str()).collect();
+        for host in ["2001:db8:10::61", "10.10.0.62", "2001:db8:10::63"] {
+            assert!(names.contains(&host), "{host} in {names:?}");
+        }
     }
 }

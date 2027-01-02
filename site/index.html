@@ -406,8 +406,8 @@
         <ul>
           <li><b>Any capture</b>: single outputs or whole terminal sessions, several files at once; prompts tell the devices apart and each output is recognized by what it contains. IOS, IOS XE, NX-OS and ASA.</li>
           <li><b>Real switch fronts</b>: switches get a front panel sized from their ports, and every line starts at the socket of its port, uplinks apart.</li>
-          <li><b>Links and line types</b>: from CDP and LLDP, from /30 and /31 networks between configurations, and from a device's own MAC address in another switch's table; trunks, routed and switched ports get their line types, port channel members their <code>Po</code> label.</li>
-          <li><b>Hosts on a layer of their own</b>, named by their IP address from the ARP tables; a port with many MAC addresses becomes one "N hosts" device.</li>
+          <li><b>Links and line types</b>: from CDP and LLDP, from /30 and /31 (IPv6: /126 and /127) networks between configurations, and from a device's own MAC address in another switch's table; trunks, routed and switched ports get their line types, port channel members their <code>Po</code> label.</li>
+          <li><b>Hosts on a layer of their own</b>, named by their IP address from the ARP and IPv6 neighbor tables; a port with many MAC addresses becomes one "N hosts" device.</li>
           <li><b>From a script</b>: <code>stratagram --import-cisco site.stratagram *.txt</code>.</li>
         </ul>
       </div>
