@@ -15,6 +15,7 @@
     "cisco.empty": "In diesen Dateien ist keine Cisco-Ausgabe zu erkennen (Konfigurationen, CDP, LLDP, MAC-Adress- oder ARP-Tabellen).",
     "cisco.hostsLayer": "Hosts",
     "cisco.manyHosts": "{count} Hosts",
+    "cisco.tunnelsLayer": "Tunnel",
     "cli.arranged": "{count} Geräte ({kind}) angeordnet in {output}",
     "cli.imported": "{devices} Geräte und {links} Verbindungen nach {output} importiert",
     "cli.language": "unbekannte Sprache {name} (en, zh-CN, de oder ja)",

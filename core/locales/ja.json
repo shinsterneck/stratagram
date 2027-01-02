@@ -15,6 +15,7 @@
     "cisco.empty": "これらのファイルには Cisco の出力（設定、CDP、LLDP、MAC アドレステーブル、ARP テーブル）が見つかりません。",
     "cisco.hostsLayer": "ホスト",
     "cisco.manyHosts": "ホスト {count} 台",
+    "cisco.tunnelsLayer": "トンネル",
     "cli.arranged": "{count} 台のデバイスを配置しました ({kind}): {output}",
     "cli.imported": "デバイス {devices} 台とリンク {links} 本を {output} にインポートしました",
     "cli.language": "不明な言語 {name} (en、zh-CN、de、ja のいずれか)",

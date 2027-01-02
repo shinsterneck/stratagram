@@ -15,6 +15,7 @@
     "cisco.empty": "Nothing in these files reads as Cisco output (configurations, CDP, LLDP, MAC address or ARP tables).",
     "cisco.hostsLayer": "Hosts",
     "cisco.manyHosts": "{count} hosts",
+    "cisco.tunnelsLayer": "Tunnels",
     "cli.arranged": "arranged {count} devices ({kind}) into {output}",
     "cli.imported": "imported {devices} devices and {links} links into {output}",
     "cli.language": "unknown language {name} (en, zh-CN, de or ja)",

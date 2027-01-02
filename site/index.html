@@ -148,7 +148,7 @@
       <a class="card" href="#f-from-config">
         <span class="icon" aria-hidden="true">⌨</span>
         <h3>From actual configuration</h3>
-        <p>Draw the network from Cisco configurations, CDP, LLDP, MAC and ARP tables.</p>
+        <p>Draw the network and its tunnels from Cisco configurations, CDP, LLDP, MAC and ARP tables.</p>
       </a>
     </div>
 
@@ -408,6 +408,7 @@
           <li><b>Real switch fronts</b>: switches get a front panel sized from their ports, and every line starts at the socket of its port, uplinks apart.</li>
           <li><b>Links and line types</b>: from CDP and LLDP, from /30 and /31 (IPv6: /126 and /127) networks between configurations, and from a device's own MAC address in another switch's table; trunks, routed and switched ports get their line types, port channel members their <code>Po</code> label.</li>
           <li><b>Hosts on a layer of their own</b>, named by their IP address from the ARP and IPv6 neighbor tables; a port with many MAC addresses becomes one "N hosts" device.</li>
+          <li><b>Tunnels on a layer of their own</b>: GRE and IPsec tunnel interfaces, crypto maps and VXLAN peers (<code>show nve peers</code> or static peers) become lines between the devices that own their ends; hide the layer to see just the cabling.</li>
           <li><b>From a script</b>: <code>stratagram --import-cisco site.stratagram *.txt</code>.</li>
         </ul>
       </div>

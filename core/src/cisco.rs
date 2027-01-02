@@ -25,6 +25,12 @@
 //! its IP address from any ARP or IPv6 neighbor table (IPv4 first), on a layer of its own; a port with
 //! many MAC addresses gets one device for all of them. A MAC address of a
 //! captured device (its own ARP entries) links that device instead.
+//!
+//! Tunnels go on a layer of their own, between the devices that own their
+//! ends: GRE and IPsec tunnel interfaces by their `tunnel destination`,
+//! crypto maps by their `set peer`, and VXLAN by the peers of an NVE
+//! interface (`show nve peers`, or static `peer-ip`/`ingress-replication`).
+//! A peer address no captured interface has becomes a device of its own.
 
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -43,6 +49,7 @@ pub struct Capture {
     pub neighbors: Vec<Neighbor>,
     pub macs: Vec<MacEntry>,
     pub arp: Vec<ArpEntry>,
+    pub tunnels: Vec<Tunnel>,
     /// The device type its configuration suggests ("" if it says nothing).
     pub kind: String,
 }
@@ -58,6 +65,23 @@ pub struct Interface {
     pub channel_group: Option<u32>,
     /// Has 802.1Q subinterfaces (router on a stick).
     pub subinterfaces: bool,
+    /// The ASA interface name ("outside").
+    pub nameif: String,
+    pub crypto_map: String,
+    pub tunnel_destination: Option<IpAddr>,
+    /// GRE protected by IPsec, or an IPsec virtual tunnel interface.
+    pub tunnel_ipsec: bool,
+    /// VXLAN peers configured statically on an NVE interface.
+    pub vxlan_peers: Vec<IpAddr>,
+}
+
+/// A tunnel from one of the device's interfaces to a peer address.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tunnel {
+    /// VXLAN, IPsec, or L3 for plain GRE.
+    pub kind: LinkKind,
+    pub interface: String,
+    pub peer: IpAddr,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +143,7 @@ pub fn parse(name: &str, text: &str) -> Vec<Capture> {
         if !host.is_empty() {
             c.hostname = host;
         }
-        if c.hostname.is_empty() && c.interfaces.is_empty() && c.neighbors.is_empty() && c.macs.is_empty() && c.arp.is_empty() {
+        if c.hostname.is_empty() && c.interfaces.is_empty() && c.neighbors.is_empty() && c.macs.is_empty() && c.arp.is_empty() && c.tunnels.is_empty() {
             continue;
         }
         match out.iter_mut().find(|o| o.hostname.is_empty() || c.hostname.is_empty() || same_name(&o.hostname, &c.hostname)) {
@@ -130,7 +154,7 @@ pub fn parse(name: &str, text: &str) -> Vec<Capture> {
     for c in out.iter_mut().filter(|c| c.hostname.is_empty()) {
         c.hostname = file_stem(name);
     }
-    out.retain(|c| !c.interfaces.is_empty() || !c.neighbors.is_empty() || !c.macs.is_empty() || !c.arp.is_empty());
+    out.retain(|c| !c.interfaces.is_empty() || !c.neighbors.is_empty() || !c.macs.is_empty() || !c.arp.is_empty() || !c.tunnels.is_empty());
     out
 }
 
@@ -147,6 +171,11 @@ fn merge(into: &mut Capture, c: Capture) {
     into.neighbors.extend(c.neighbors);
     into.macs.extend(c.macs);
     into.arp.extend(c.arp);
+    for t in c.tunnels {
+        if !into.tunnels.contains(&t) {
+            into.tunnels.push(t);
+        }
+    }
     if into.kind.is_empty() {
         into.kind = c.kind;
     }
@@ -183,6 +212,13 @@ fn parse_lines(lines: &[&str]) -> Capture {
     c.neighbors.extend(parse_tables(lines));
     let mut address: Option<&str> = None;
     for line in lines {
+        if let Some(t) = nve_peer(line) {
+            if !c.tunnels.contains(&t) {
+                c.tunnels.push(t);
+            }
+            address = None;
+            continue;
+        }
         if let Some(m) = mac_entry(line) {
             c.macs.push(m);
         } else if let Some(a) = arp_entry(line).or_else(|| address.and_then(|ip| arp_entry(&format!("{ip} {line}")))) {
@@ -313,6 +349,9 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
     let mut current: Option<Interface> = None;
     let mut subs: HashSet<String> = HashSet::new();
     let (mut switchports, mut routing, mut firewall, mut nexus) = (false, false, false, false);
+    let mut crypto_block: Option<String> = None;
+    let mut map_peers: Vec<(String, IpAddr)> = vec![];
+    let mut map_on: Vec<(String, String)> = vec![];
     let done = |c: &mut Capture, i: Option<Interface>| {
         if let Some(i) = i {
             c.interfaces.push(i);
@@ -322,6 +361,16 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
         let trimmed = line.trim();
         if !line.starts_with([' ', '\t']) {
             done(c, current.take());
+            crypto_block = None;
+            if let ["crypto", "map", name, rest @ ..] = trimmed.split_whitespace().collect::<Vec<_>>().as_slice() {
+                match rest {
+                    ["interface", nameif, ..] => map_on.push((name.to_string(), nameif.to_string())),
+                    [_, "set", "peer", peers @ ..] => map_peers.extend(peers.iter().filter_map(|p| p.parse().ok()).map(|p| (name.to_string(), p))),
+                    [_, "ipsec-isakmp" | "ipsec-manual" | "gdoi", ..] | [_] => crypto_block = Some(name.to_string()),
+                    _ => {}
+                }
+                continue;
+            }
             if let Some(h) = trimmed.strip_prefix("hostname ").or_else(|| trimmed.strip_prefix("switchname ")) {
                 c.hostname = h.trim().trim_matches('"').to_string();
             } else if let Some(name) = trimmed.strip_prefix("interface ") {
@@ -341,8 +390,14 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
             }
             continue;
         }
-        let Some(i) = current.as_mut() else { continue };
         let words: Vec<&str> = trimmed.split_whitespace().collect();
+        if let Some(name) = &crypto_block {
+            if let ["set", "peer", peers @ ..] = words.as_slice() {
+                map_peers.extend(peers.iter().filter_map(|p| p.parse().ok()).map(|p| (name.clone(), p)));
+            }
+            continue;
+        }
+        let Some(i) = current.as_mut() else { continue };
         match words.as_slice() {
             ["description", ..] => i.description = trimmed["description".len()..].trim().to_string(),
             ["switchport", "mode", "trunk", ..] => { i.mode = Mode::Trunk; switchports = true; }
@@ -352,7 +407,21 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
             ["switchport"] => switchports = true,
             ["no", "switchport"] => i.mode = Mode::Routed,
             ["channel-group", n, ..] => i.channel_group = n.parse().ok(),
-            ["nameif", ..] => firewall = true,
+            ["nameif", name, ..] => {
+                firewall = true;
+                i.nameif = name.to_string();
+            }
+            ["nameif"] => firewall = true,
+            ["crypto", "map", name, ..] => i.crypto_map = name.to_string(),
+            ["tunnel", "destination", addr, ..] => i.tunnel_destination = addr.parse().ok(),
+            ["tunnel", "mode", "ipsec", ..] | ["tunnel", "protection", "ipsec", ..] => i.tunnel_ipsec = true,
+            [.., "peer-ip" | "ingress-replication", addr] if i.name.to_ascii_lowercase().starts_with("nve") => {
+                if let Ok(a) = addr.parse::<IpAddr>()
+                    && !a.is_multicast()
+                {
+                    i.vxlan_peers.push(a);
+                }
+            }
             ["ipv6", "address", addr, rest @ ..] => {
                 let parsed = addr.split_once('/').and_then(|(a, len)| a.parse::<Ipv6Addr>().ok().zip(len.parse::<u8>().ok()));
                 if let Some((a, len)) = parsed
@@ -387,12 +456,34 @@ fn parse_config(lines: &[&str], c: &mut Capture) {
     for i in c.interfaces.iter_mut() {
         i.subinterfaces = subs.contains(&i.name);
     }
+    for i in &c.interfaces {
+        if let Some(peer) = i.tunnel_destination {
+            let kind = if i.tunnel_ipsec { LinkKind::Ipsec } else { LinkKind::L3 };
+            c.tunnels.push(Tunnel { kind, interface: i.name.clone(), peer });
+        }
+        for peer in &i.vxlan_peers {
+            c.tunnels.push(Tunnel { kind: LinkKind::Vxlan, interface: i.name.clone(), peer: *peer });
+        }
+    }
+    for (map, peer) in map_peers {
+        let on = map_on.iter().find(|(m, _)| *m == map).map(|(_, n)| n.as_str());
+        let interface = c
+            .interfaces
+            .iter()
+            .find(|i| i.crypto_map == map || on.is_some_and(|n| i.nameif == n))
+            .map(|i| i.name.clone())
+            .unwrap_or_default();
+        let t = Tunnel { kind: LinkKind::Ipsec, interface, peer };
+        if !c.tunnels.contains(&t) {
+            c.tunnels.push(t);
+        }
+    }
     c.interfaces.retain(|i| !i.name.contains('.'));
     c.kind = if firewall {
         "firewall"
     } else if switchports || nexus {
         "switch"
-    } else if routing || c.interfaces.iter().any(|i| i.mode == Mode::Routed && physical(&i.name)) {
+    } else if routing || c.interfaces.iter().any(|i| i.mode == Mode::Routed && physical(&i.name)) || c.tunnels.iter().any(|t| t.kind != LinkKind::Vxlan) {
         "router"
     } else {
         ""
@@ -587,6 +678,18 @@ fn interface_words_rev<'a>(words: &'a [&'a str]) -> Option<(String, &'a [&'a str
 }
 
 // MAC address and ARP tables
+
+/// A line of `show nve peers`: "nve1  10.0.0.12  Up  CP ...".
+fn nve_peer(line: &str) -> Option<Tunnel> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let first = words.first()?.to_ascii_lowercase();
+    let digits = first.strip_prefix("nve")?;
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let peer = words[1..].iter().find_map(|w| w.parse::<IpAddr>().ok())?;
+    Some(Tunnel { kind: LinkKind::Vxlan, interface: short_name(words[0]), peer })
+}
 
 fn mac_entry(line: &str) -> Option<MacEntry> {
     let words: Vec<&str> = line.split_whitespace().collect();
@@ -849,7 +952,7 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
             let me = by_key[&name_key(&c.hostname)];
             c.interfaces.iter().flat_map(move |i| i.addresses.iter().map(move |(a, len)| (me, i, *a, *len)))
         })
-        .filter(|(_, _, a, len)| *len >= if a.is_ipv4() { 30 } else { 126 })
+        .filter(|(_, i, a, len)| !i.name.starts_with("Tu") && if a.is_ipv4() { (30..=31).contains(len) } else { (126..=127).contains(len) })
         .collect();
     for (x, (a, ia, addr_a, len)) in addresses.iter().enumerate() {
         for (b, ib, addr_b, len_b) in &addresses[x + 1..] {
@@ -973,6 +1076,66 @@ pub fn diagram(captures: &[Capture], lang: Language) -> Diagram {
             let id = doc.add_link(ep, eh, LinkStyle::default());
             if let Some(l) = doc.link_mut(id) {
                 l.layer = layer;
+            }
+        }
+    }
+    let mut owners: HashMap<IpAddr, Option<usize>> = HashMap::new();
+    for c in &captures {
+        let me = by_key[&name_key(&c.hostname)];
+        for (a, _) in c.interfaces.iter().flat_map(|i| &i.addresses) {
+            let e = owners.entry(*a).or_insert(Some(me));
+            if *e != Some(me) {
+                *e = None;
+            }
+        }
+    }
+    let mut tunnels: Vec<(usize, String, usize, String, LinkKind)> = vec![];
+    for c in &captures {
+        let me = by_key[&name_key(&c.hostname)];
+        let mine: HashSet<IpAddr> = c.interfaces.iter().flat_map(|i| &i.addresses).map(|(a, _)| *a).collect();
+        for t in &c.tunnels {
+            let other = match owners.get(&t.peer) {
+                Some(Some(o)) => *o,
+                Some(None) => continue,
+                None => {
+                    let key = name_key(&t.peer.to_string());
+                    match by_key.get(&key) {
+                        Some(o) => *o,
+                        None => {
+                            let o = add(&mut doc, &mut nodes, &t.peer.to_string(), "");
+                            by_key.insert(key, o);
+                            o
+                        }
+                    }
+                }
+            };
+            let drawn = tunnels.iter().any(|(a, pa, b, pb, k)| {
+                *k == t.kind && ((*a, *b, pa) == (me, other, &t.interface) || (*a, *b) == (other, me) && (pb.is_empty() || *pb == t.interface))
+            });
+            if other == me || drawn {
+                continue;
+            }
+            let back = captures
+                .iter()
+                .find(|o| by_key.get(&name_key(&o.hostname)) == Some(&other))
+                .and_then(|o| o.tunnels.iter().find(|b| b.kind == t.kind && mine.contains(&b.peer)))
+                .map(|b| b.interface.clone())
+                .unwrap_or_default();
+            tunnels.push((me, t.interface.clone(), other, back, t.kind));
+        }
+    }
+    if !tunnels.is_empty() {
+        let home = doc.active_layer;
+        let layer = doc.add_layer(lang.text("cisco.tunnelsLayer"));
+        doc.active_layer = home;
+        for (a, pa, b, pb, kind) in &tunnels {
+            let (Some(ea), Some(eb)) = (port_of(&mut doc, &mut nodes, *a, pa, Side::Right), port_of(&mut doc, &mut nodes, *b, pb, Side::Left)) else { continue };
+            let id = doc.add_link(ea, eb, LinkStyle { kind: *kind, ..Default::default() });
+            if let Some(l) = doc.link_mut(id) {
+                l.layer = layer;
+                if *kind == LinkKind::L3 {
+                    l.label = "GRE".into();
+                }
             }
         }
     }
@@ -1220,5 +1383,53 @@ sw2# show ipv6 neighbor\nAddress         Age       MAC Address     Pref Source  
         for host in ["2001:db8:10::61", "10.10.0.62", "2001:db8:10::63"] {
             assert!(names.contains(&host), "{host} in {names:?}");
         }
+    }
+
+    #[test]
+    fn tunnels_between_their_ends() {
+        let text = "r1# show running-config\nhostname r1\ninterface Loopback0\n ip address 10.255.0.1 255.255.255.255\n\
+interface Tunnel0\n ip address 172.16.0.1 255.255.255.252\n tunnel source Loopback0\n tunnel destination 10.255.0.2\n\
+interface Tunnel1\n ip address 172.16.1.1 255.255.255.252\n tunnel destination 198.51.100.9\n tunnel protection ipsec profile P\n\
+r2# show running-config\nhostname r2\ninterface Loopback0\n ip address 10.255.0.2 255.255.255.255\n\
+interface Tunnel0\n ip address 172.16.0.2 255.255.255.252\n tunnel destination 10.255.0.1\n\
+interface GigabitEthernet0/0\n ip address 192.0.2.50 255.255.255.0\n crypto map CM\n\
+crypto map CM 10 ipsec-isakmp\n set peer 203.0.113.1\n match address VPN\n\
+fw1# show running-config\n: Saved\nASA Version 9.16(4)\nhostname fw1\ninterface GigabitEthernet0/0\n nameif outside\n ip address 203.0.113.1 255.255.255.0\n\
+crypto map OUT 10 set peer 192.0.2.50\ncrypto map OUT interface outside\n\
+leaf1# show running-config\nhostname leaf1\nfeature nv overlay\ninterface loopback1\n ip address 10.0.0.11/32\n\
+leaf1# show nve peers\nInterface Peer-IP          State LearnType Uptime   Router-Mac\n--------- ---------------  ----- --------- -------- -----------------\n\
+nve1      10.0.0.12        Up    CP        01:02:03 5254.0012.3456\n\
+leaf2# show running-config\nhostname leaf2\nfeature nv overlay\ninterface loopback1\n ip address 10.0.0.12/32\n\
+interface nve1\n source-interface loopback1\n member vni 10010\n  ingress-replication protocol static\n   peer-ip 10.0.0.11\n   peer-ip 239.1.1.1\n";
+        let caps = parse("tunnels.txt", text);
+        assert_eq!(caps.len(), 5);
+        let kinds = |c: &Capture| c.tunnels.iter().map(|t| (t.kind, t.interface.clone(), t.peer.to_string())).collect::<Vec<_>>();
+        assert_eq!(kinds(&caps[0]), [(LinkKind::L3, "Tu0".into(), "10.255.0.2".into()), (LinkKind::Ipsec, "Tu1".into(), "198.51.100.9".into())]);
+        assert_eq!(kinds(&caps[1]), [(LinkKind::L3, "Tu0".into(), "10.255.0.1".into()), (LinkKind::Ipsec, "Gi0/0".into(), "203.0.113.1".into())]);
+        assert_eq!(kinds(&caps[2]), [(LinkKind::Ipsec, "Gi0/0".into(), "192.0.2.50".into())]);
+        assert_eq!(kinds(&caps[3]), [(LinkKind::Vxlan, "nve1".into(), "10.0.0.12".into())]);
+        assert_eq!(kinds(&caps[4]), [(LinkKind::Vxlan, "nve1".into(), "10.0.0.11".into())]);
+        assert!(caps[3].arp.is_empty());
+        assert_eq!(caps[0].kind, "router");
+        let doc = diagram(&caps, Language::English);
+        let tunnels = doc.layers.iter().find(|l| l.name == "Tunnels").map(|l| l.id).expect("a Tunnels layer");
+        assert!(doc.links.iter().all(|l| l.layer == tunnels));
+        let name = |e: &Endpoint| {
+            let d = doc.device(e.device).unwrap();
+            let p = d.ports.iter().find(|p| p.id == e.port).map_or("", |p| p.name.as_str());
+            format!("{} {p}", d.name)
+        };
+        let mut got: Vec<(LinkKind, String, String, String)> = doc.links.iter().map(|l| {
+            let (a, b) = (name(&l.from), name(&l.to));
+            let (a, b) = if a < b { (a, b) } else { (b, a) };
+            (l.style.kind, a, b, l.label.clone())
+        }).collect();
+        got.sort_by(|x, y| x.1.cmp(&y.1));
+        assert_eq!(got, [
+            (LinkKind::Ipsec, "198.51.100.9 ".into(), "r1 Tu1".into(), String::new()),
+            (LinkKind::Ipsec, "fw1 Gi0/0".into(), "r2 Gi0/0".into(), String::new()),
+            (LinkKind::Vxlan, "leaf1 nve1".into(), "leaf2 nve1".into(), String::new()),
+            (LinkKind::L3, "r1 Tu0".into(), "r2 Tu0".into(), "GRE".into()),
+        ]);
     }
 }
