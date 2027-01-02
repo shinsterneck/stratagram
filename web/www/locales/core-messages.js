@@ -116,5 +116,6 @@ export default {
     "netbox.oneLocation": ", and a sheet for its location",
     "linkKind.ipsec": "IPsec tunnel",
     "linkKind.vxlan": "VXLAN tunnel",
+    "linkKind.gre": "GRE tunnel",
     "selection.link": "Link"
 }

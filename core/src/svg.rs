@@ -246,12 +246,15 @@ fn link(s: &mut String, doc: &Diagram, l: &Link, route: Option<Vec<Pt>>, spots: 
     let (w, kind) = (l.style.width, l.style.kind);
     // Tunnels and what carries the line: tinted bands, outermost first,
     // their ends cut along the device borders; the edge solid, or dashed by
-    // type (VXLAN, CAPWAP, SD-WAN).
+    // type (VXLAN, CAPWAP, SD-WAN, GRE).
     let bands = if band_route.is_some() { l.style.bands() } else { vec![] };
     for (i, (k, extra)) in bands.into_iter().enumerate() {
         let band = pts_attr(&geom::tunnel_band_between(doc, bent.from, bent.to, band_route.as_deref().unwrap_or(&route), w / 2.0 + extra * l.scale));
         let edge_dash = geom::band_dash(k)
-            .map(|(a, b)| format!(r#" stroke-dasharray="{:.1} {:.1}""#, a * l.scale, b * l.scale))
+            .map(|d| {
+                let d: Vec<String> = d.iter().map(|v| format!("{:.1}", v * l.scale)).collect();
+                format!(r#" stroke-dasharray="{}""#, d.join(" "))
+            })
             .unwrap_or_default();
         if i == 0 {
             let _ = writeln!(s, r##"<polygon points="{band}" fill="#ffffff" stroke="none"/>"##);

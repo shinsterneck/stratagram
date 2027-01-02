@@ -707,13 +707,14 @@ pub fn midpoint(pts: &[Pt]) -> Pt {
 }
 
 /// The dash pattern (at scale 1) of a band's edge for a type carried in it:
-/// dashed for VXLAN, dotted for CAPWAP, long dashes for SD-WAN, solid
-/// (none) for the rest.
-pub fn band_dash(kind: LinkKind) -> Option<(f64, f64)> {
+/// dashed for VXLAN, dotted for CAPWAP, long dashes for SD-WAN, dash and
+/// dot for GRE, solid (none) for the rest.
+pub fn band_dash(kind: LinkKind) -> Option<&'static [f64]> {
     match kind {
-        LinkKind::Vxlan => Some((6.0, 4.0)),
-        LinkKind::Capwap => Some((1.5, 2.5)),
-        LinkKind::Sdwan => Some((10.0, 4.0)),
+        LinkKind::Vxlan => Some(&[6.0, 4.0]),
+        LinkKind::Capwap => Some(&[1.5, 2.5]),
+        LinkKind::Sdwan => Some(&[10.0, 4.0]),
+        LinkKind::Gre => Some(&[8.0, 3.0, 1.5, 3.0]),
         _ => None,
     }
 }

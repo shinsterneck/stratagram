@@ -113,14 +113,14 @@ fn is_cable(kind: LinkKind, carried: bool) -> bool {
     !carried
         && !matches!(
             kind,
-            LinkKind::Vxlan | LinkKind::Ipsec | LinkKind::Capwap | LinkKind::Sdwan
+            LinkKind::Vxlan | LinkKind::Ipsec | LinkKind::Gre | LinkKind::Capwap | LinkKind::Sdwan
         )
 }
 
 /// What an export left out, for telling the user.
 #[derive(Debug, Default, PartialEq)]
 pub struct Skipped {
-    /// Tunnels (VXLAN, IPsec...): not cables.
+    /// Tunnels (VXLAN, IPsec, GRE...): not cables.
     pub tunnels: usize,
     /// Lines ending at a free point.
     pub loose: usize,

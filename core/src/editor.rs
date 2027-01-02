@@ -5025,7 +5025,7 @@ impl Editor {
                         .into_iter()
                         .map(|(k, extra)| {
                             json!({"pts": flat(&geom::tunnel_band_between(doc, bent.from, bent.to, r, style.width / 2.0 + extra * ls)),
-                                   "dash": geom::band_dash(k).map(|(a, b)| [a * ls, b * ls])})
+                                   "dash": geom::band_dash(k).map(|d| d.iter().map(|v| v * ls).collect::<Vec<f64>>())})
                         })
                         .collect(),
                     None => vec![],
@@ -6994,6 +6994,26 @@ mod tests {
         assert_eq!(e.doc.links.len(), 1);
         let l = &e.doc.links[0];
         assert_eq!((l.id, l.from.device, l.to.device), (link, a, b));
+    }
+
+    #[test]
+    fn gre_is_a_tunnel_with_dash_dot_edges() {
+        let (mut e, _, _) = two_devices();
+        drag(&mut e, Pt::new(160.0, 100.0), Pt::new(400.0, 100.0));
+        let Selection::Link(link) = e.selection else { panic!() };
+        assert!(e.set_prop("kind", "gre"));
+        let st = e.doc.link(link).unwrap().style.clone();
+        assert_eq!((st.kind, st.full_tag().as_str(), st.bands()), (LinkKind::Gre, "GRE", vec![(LinkKind::Gre, 6.0)]));
+        let scene: Value = serde_json::from_str(&e.scene_json()).unwrap();
+        assert_eq!(scene["links"][0]["bands"][0]["dash"].as_array().map(|d| d.len()), Some(4));
+        let svg = crate::svg::export(&e.doc, "");
+        assert!(svg.contains(r#"stroke-dasharray="8.0 3.0 1.5 3.0""#));
+        let back = crate::drawio_import::import(&crate::drawio::export(&e.doc, "t", "")).unwrap();
+        assert_eq!(back.links[0].style.kind, LinkKind::Gre);
+        assert!(Diagram::from_json(&e.doc.to_json()).unwrap().to_json().contains(r#""kind": "gre""#));
+        e.set_frame("template", "site");
+        let legend = crate::frame::of(&e.doc, "").unwrap().prims.iter().any(|p| matches!(p, crate::frame::Prim::Text { text, .. } if text == "GRE tunnel"));
+        assert!(legend);
     }
 
     #[test]
